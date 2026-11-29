@@ -1,17 +1,12 @@
 {
-  "name": "seo-xray-api",
-  "version": "1.0.0",
-  "description": "API-only SEO deep X-ray + competitor ranking-verdict service for Vercel. Cross-checks four fixed market-research competitors and connects to Google Search Console via OAuth.",
+  "name": "gsc-ga4-extractor",
+  "version": "2.0.0",
+  "description": "Internal Search Console + GA4 data extractor. Google sign-in restricted to company domains; each user sees only the properties their own Google account can access.",
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "vercel dev",
-    "deploy": "vercel --prod",
-    "test:local": "node scripts/test-local.mjs"
-  },
-  "dependencies": {
-    "cheerio": "^1.2.0",
-    "exceljs": "^4.4.0"
+    "deploy": "vercel --prod"
   },
   "engines": {
     "node": ">=18"

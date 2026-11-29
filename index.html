@@ -1,608 +1,672 @@
-<!-- index.html -->
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ranking Analyser — SEO Deep X-Ray</title>
-  <script src="/nav.js" defer></script>
-  <style>
-    :root {
-      --bg: #0b0f14;
-      --panel: #121922;
-      --panel-2: #0e141b;
-      --line: #1f2a36;
-      --ink: #e7edf3;
-      --muted: #8298ad;
-      --dim: #5b7186;
-      --signal: #4dd0a7; /* diagnostic green-teal accent */
-      --signal-dim: #1f3a33;
-      --warn: #e0a44a;
-      --crit: #e06a5a;
-      --good: #4dd0a7;
-      --info: #5aa9e0;
-      --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-    }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); }
-    body {
-      background-image:
-        linear-gradient(transparent 0 96%, rgba(77,208,167,0.035) 96% 100%),
-        radial-gradient(900px 500px at 80% -10%, rgba(77,208,167,0.06), transparent 70%);
-      background-size: 100% 26px, 100% 100%;
-      line-height: 1.5;
-    }
-    :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px 90px; }
-
-    /* Header */
-    header { padding: 28px 0 22px; border-bottom: 1px solid var(--line); }
-    .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .28em;
-      text-transform: uppercase; color: var(--signal); margin: 0 0 12px; }
-    h1 { font-size: clamp(28px, 4vw, 40px); margin: 0; letter-spacing: -0.02em; font-weight: 650; }
-    h1 .x { color: var(--signal); }
-    .lede { color: var(--muted); margin: 12px 0 0; max-width: 64ch; font-size: 15px; }
-    .sites { font-family: var(--mono); font-size: 11.5px; color: var(--dim); margin-top: 16px;
-      display: flex; flex-wrap: wrap; gap: 8px 14px; }
-    .sites b { color: var(--muted); font-weight: 500; }
-
-    /* Form */
-    .console { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-      padding: 22px; margin: 24px 0; scroll-margin-top: 16px; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    @media (max-width: 680px) { .grid { grid-template-columns: 1fr; } }
-    label { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: .12em;
-      text-transform: uppercase; color: var(--dim); margin: 0 0 7px; }
-    input[type=text] {
-      width: 100%; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink);
-      padding: 12px 13px; border-radius: 9px; font-family: var(--mono); font-size: 13.5px; outline: none;
-    }
-    input[type=text]:focus { border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-dim); }
-    #url { font-size: 15px; padding: 14px 15px; }
-    .full { grid-column: 1 / -1; }
-    .adv { margin-top: 14px; }
-
-    /* Page-type segmented toggle */
-    .seg { display: inline-flex; background: var(--panel-2); border: 1px solid var(--line);
-      border-radius: 10px; padding: 3px; gap: 3px; }
-    .seg-btn { background: transparent; border: 0; color: var(--muted); font-family: var(--mono);
-      font-size: 12px; letter-spacing: .06em; padding: 9px 18px; border-radius: 8px;
-      cursor: pointer; transition: all .15s; }
-    .seg-btn:hover { color: var(--ink); }
-    .seg-btn.active { background: var(--signal); color: #04130d; font-weight: 600; }
-    .seg-hint { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-top: 8px; }
-    .seg-hint b { color: var(--muted); font-weight: 600; }
-    /* NAV — "not the right tool?" pointer next to the run button */
-    .alt-tool { font-size: 13px; color: var(--muted); }
-    .alt-tool a { color: var(--info); text-decoration: none; }
-    .alt-tool a:hover { text-decoration: underline; }
-    .adv summary { cursor: pointer; font-family: var(--mono); font-size: 11.5px; color: var(--muted);
-      letter-spacing: .08em; }
-    .adv[open] summary { color: var(--signal); }
-    .adv .grid { margin-top: 14px; }
-    .row-actions { display: flex; align-items: center; gap: 16px; margin-top: 20px; flex-wrap: wrap; }
-    button.run {
-      background: var(--signal); color: #04130d; border: 0; padding: 13px 26px; border-radius: 9px;
-      font-weight: 650; font-size: 14px; cursor: pointer; font-family: var(--sans);
-      letter-spacing: .01em; transition: transform .08s ease, filter .15s ease;
-    }
-    button.run:hover { filter: brightness(1.08); }
-    button.run:active { transform: translateY(1px); }
-    button.run:disabled { opacity: .5; cursor: not-allowed; }
-    .status { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-    .status .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--signal);
-      margin-right:7px; vertical-align: middle; animation: pulse 1.1s infinite; }
-    @keyframes pulse { 0%,100%{opacity:.3;} 50%{opacity:1;} }
-
-    /* Results */
-    .results { display: none; }
-    .results.show { display: block; }
-    .scorecard { display: flex; align-items: center; gap: 26px; background: var(--panel);
-      border: 1px solid var(--line); border-radius: 14px; padding: 24px; margin: 26px 0 18px; flex-wrap: wrap; }
-    .gauge { position: relative; width: 116px; height: 116px; flex: none; }
-    .gauge svg { transform: rotate(-90deg); }
-    .gauge .num { position: absolute; inset: 0; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; }
-    .gauge .num b { font-size: 30px; font-family: var(--mono); letter-spacing: -.02em; }
-    .gauge .num span { font-size: 9px; font-family: var(--mono); letter-spacing: .2em; color: var(--dim);
-      text-transform: uppercase; margin-top: 2px; }
-    .sc-meta h2 { margin: 0 0 4px; font-size: 17px; word-break: break-all; }
-    .sc-meta .kw { font-family: var(--mono); font-size: 12px; color: var(--signal); }
-    .sc-meta .upd { color: var(--dim); font-size: 12px; margin-top: 8px; max-width: 56ch; }
-    h3.section { font-size: 12px; font-family: var(--mono); letter-spacing: .18em; text-transform: uppercase;
-      color: var(--dim); margin: 34px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-
-    /* Findings */
-    .finding { display: flex; gap: 12px; align-items: flex-start; background: var(--panel);
-      border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; margin-bottom: 8px; }
-    .tag { font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: .06em;
-      padding: 3px 7px; border-radius: 5px; white-space: nowrap; margin-top: 1px; }
-    .tag.critical { background: rgba(224,106,90,.16); color: var(--crit); }
-    .tag.warning { background: rgba(224,164,74,.16); color: var(--warn); }
-    .tag.good { background: rgba(77,208,167,.14); color: var(--good); }
-    .tag.info { background: rgba(90,169,224,.14); color: var(--info); }
-    .f-cat { font-family: var(--mono); font-size: 10.5px; color: var(--dim); text-transform: uppercase;
-      letter-spacing: .06em; min-width: 92px; margin-top: 3px; }
-    .f-msg { font-size: 13.5px; }
-    .f-detail { font-size: 12px; color: var(--muted); margin-top: 3px; word-break: break-word; }
-
-    /* Competitor cards */
-    .comp { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-      padding: 20px; margin-bottom: 18px; }
-    .comp-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-    .comp-dom { font-size: 15px; font-weight: 600; }
-    .comp-dom a { color: var(--signal); text-decoration: none; font-family: var(--mono); font-size: 12px; }
-    .sauce { background: var(--panel-2); border: 1px solid var(--signal-dim); border-radius: 9px;
-      padding: 11px 14px; margin: 12px 0; font-size: 13.5px; }
-    .sauce b { color: var(--signal); }
-    .reasons { display: flex; flex-direction: column; gap: 7px; margin: 12px 0; }
-    .reason { display: flex; gap: 11px; align-items: flex-start; }
-    .w { flex: none; width: 26px; height: 26px; border-radius: 6px; display: flex; align-items: center;
-      justify-content: center; font-family: var(--mono); font-weight: 700; font-size: 12px; color: #04130d; }
-    .w.hi { background: var(--crit); color: #1a0805; } .w.mid { background: var(--warn); color:#180f02;}
-    .w.lo { background: var(--info); color:#03121c; }
-    .reason .r-body b { font-size: 13px; } .reason .r-d { font-size: 12px; color: var(--muted); margin-top: 1px; }
-    table.xr { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
-    table.xr th { text-align: left; font-family: var(--mono); font-size: 10px; letter-spacing: .08em;
-      text-transform: uppercase; color: var(--dim); padding: 7px 10px; border-bottom: 1px solid var(--line); }
-    table.xr td { padding: 7px 10px; border-bottom: 1px solid #18222d; vertical-align: top; }
-    table.xr td.k { color: var(--muted); width: 38%; }
-    td.win { color: var(--signal); font-weight: 600; }
-    .mono { font-family: var(--mono); }
-    details.links { margin-top: 12px; }
-    details.links summary { cursor: pointer; font-family: var(--mono); font-size: 11px; color: var(--muted);
-      letter-spacing: .06em; padding: 6px 0; }
-    .linklist { list-style: none; margin: 6px 0 0; padding: 0; }
-    .linklist li { padding: 5px 0; border-bottom: 1px solid #18222d; font-size: 12px; }
-    .linklist .a { color: var(--ink); } .linklist .h { color: var(--info); word-break: break-all; font-size: 11px; }
-    .banner { border-radius: 10px; padding: 13px 15px; font-size: 13.5px; margin: 14px 0; }
-    .banner.err { background: rgba(224,106,90,.1); border: 1px solid rgba(224,106,90,.35); color: #f0b6ad; }
-    .banner.note{ background: rgba(90,169,224,.08); border: 1px solid rgba(90,169,224,.28); color: #bcd9f1; }
-    .banner.warnb{ background: rgba(224,164,74,.09); border: 1px solid rgba(224,164,74,.3); color: #f0d3a2; }
-    .stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin: 4px 0 6px; }
-    @media (max-width: 680px) { .stats { grid-template-columns: repeat(2,1fr); } }
-    .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
-    .tile .tv { font-family: var(--mono); font-size: 26px; letter-spacing: -.02em; color: var(--signal); }
-    .tile .tl { font-family: var(--mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase;
-      color: var(--dim); margin-top: 6px; }
-    .draft { position: relative; background: var(--panel); border: 1px solid var(--signal-dim);
-      border-radius: 12px; padding: 18px; }
-    .draft pre { white-space: pre-wrap; font-family: var(--sans); font-size: 14px; line-height: 1.65;
-      margin: 0; color: var(--ink); }
-    .copybtn { position: absolute; top: 12px; right: 12px; background: var(--signal); color: #04130d;
-      border: 0; padding: 7px 14px; border-radius: 7px; font-weight: 600; font-size: 12px;
-      cursor: pointer; font-family: var(--sans); }
-    .copybtn:hover { filter: brightness(1.08); }
-    code { font-family: var(--mono); background: var(--panel-2); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
-    footer { margin-top: 50px; padding-top: 20px; border-top: 1px solid var(--line);
-      font-family: var(--mono); font-size: 11px; color: var(--dim); }
-
-    /* ---- Bulk GSC from CSV ---- */
-    input[type=file] { width:100%; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted);
-      padding: 11px 12px; border-radius: 9px; font-family: var(--mono); font-size: 12.5px; cursor: pointer; }
-    input[type=file]::file-selector-button { background: var(--signal-dim); color: var(--signal); border: 1px solid var(--line);
-      border-radius: 7px; padding: 6px 12px; margin-right: 12px; font-family: var(--mono); font-size: 12px; cursor: pointer; }
-    .bulk-summary { display:flex; flex-wrap:wrap; gap:18px; font-family: var(--mono); font-size: 12.5px; color: var(--muted);
-      padding: 12px 14px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; }
-    .bulk-summary b { color: var(--ink); }
-    .bulk-note { font-size: 12px; color: var(--dim); margin: 10px 2px 0; }
-    .bulk-table-wrap { margin-top: 14px; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
-    .bulk-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .bulk-table th { text-align: left; font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase;
-      color: var(--dim); padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--panel-2); position: sticky; top: 0; }
-    .bulk-table th.num, .bulk-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .bulk-table td { padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink); vertical-align: top; }
-    .bulk-table tr:last-child td { border-bottom: none; }
-    .bulk-table td.url { max-width: 360px; }
-    .bulk-table td.url a { color: var(--info); text-decoration: none; word-break: break-all; }
-    .bulk-table td.url a:hover { text-decoration: underline; }
-    .bulk-table tr.miss td { color: var(--dim); }
-    .bulk-table tr.miss td.url a { color: var(--dim); }
-
-    /* ---- Top ribbon nav (shown only if nav.js doesn't load) ---- */
-    .ribbon { display:flex; align-items:center; gap:8px; padding:14px 0 0; flex-wrap:wrap; }
-    .ribbon .brand { font-family: var(--mono); font-size: 12px; letter-spacing:.2em; text-transform:uppercase;
-      color: var(--signal); margin-right:auto; text-decoration:none; }
-    .ribbon a.tab { font-family: var(--mono); font-size:12px; color: var(--muted); text-decoration:none;
-      border:1px solid var(--line); padding:9px 16px; border-radius:9px; transition:all .15s; }
-    .ribbon a.tab:hover { color: var(--ink); border-color: var(--signal); }
-    .ribbon a.tab.active { background: var(--signal); color:#04130d; font-weight:600; border-color:var(--signal); }
-    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search Data Extractor</title>
+<!-- SheetJS reads uploaded Excel files and writes .xlsx downloads in the browser.
+     For production, save this file into the repo and point src at the local copy. -->
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+<style>
+:root{--bg:#0b0f14;--card:#121922;--field:#0e141b;--line:#1f2a36;--text:#e7edf3;--muted:#8298ad;--accent:#4dd0a7;--ink:#04130d;--err:#ff8a8a;--warn:#f5c86b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+[hidden]{display:none!important}
+a{color:var(--accent)}
+.top{display:flex;align-items:center;gap:14px;padding:14px 24px;border-bottom:1px solid var(--line)}
+.brand{font:600 12px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-right:auto}
+.who{color:var(--muted);font-size:13px}
+main{max-width:1200px;margin:0 auto;padding:20px 24px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+.login{max-width:560px;margin:70px auto;text-align:center}
+.login h1{font-size:21px;margin:0 0 10px}
+.login p{color:var(--muted)}
+button,.btn{font-family:inherit;font-size:14px;font-weight:600;background:var(--accent);color:var(--ink);border:1px solid var(--accent);border-radius:8px;padding:10px 18px;cursor:pointer;text-decoration:none;display:inline-block}
+button:disabled{opacity:.5;cursor:wait}
+button.ghost{background:transparent;color:var(--muted);border-color:var(--line)}
+button.ghost:hover{color:var(--text);border-color:var(--accent)}
+.tabs{display:flex;gap:8px;margin:12px 0 16px;flex-wrap:wrap}
+.tabs button{background:var(--field);color:var(--text);border-color:var(--line)}
+.tabs button.on{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+.panel h2{font-size:16px;margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 18px;margin-bottom:16px}
+.wide{grid-column:1/-1}
+label{display:block;font-size:12.5px;color:var(--muted)}
+label>input,label>select,label>textarea{margin-top:5px}
+input,select,textarea{width:100%;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0}
+input[type=checkbox]{width:auto;margin:0 6px 0 0;vertical-align:-2px}
+input[type=file]{padding:6px}
+textarea{min-height:88px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.range{display:flex;gap:8px;align-items:center;margin-top:5px}
+.range select{flex:1.3}.range input{flex:1}
+.checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px}
+.checks label{color:var(--text);font-size:13.5px}
+.pair{display:flex;gap:8px;margin-top:5px}.pair select{flex:0 0 44%}
+.box{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--field)}
+.box h3{margin:0 0 10px}
+.box h3 label{color:var(--text);font-size:14px;font-weight:600}
+.box>label+label,.box>label+p,.box>p+label{margin-top:10px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+.status{font-size:13px;color:var(--muted)}
+.err{color:var(--err)}
+.warn{background:#2a2311;border:1px solid #4a3d16;color:var(--warn);border-radius:8px;padding:9px 12px;margin:8px 0;font-size:13px}
+.errbox{background:#2a1515;border:1px solid #4a2020;color:var(--err);border-radius:8px;padding:9px 12px;margin:8px 0;font-size:13px}
+.out{margin-top:18px}
+.resbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.resbar .sp{flex:1}
+.tablewrap{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+th{position:sticky;top:0;background:#16202b;font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+#propStatus{margin:0}
+</style>
 </head>
 <body>
-<div class="wrap">
+<header class="top">
+  <span class="brand">Search Data Extractor</span>
+  <span class="who" id="who" hidden></span>
+  <button class="ghost" id="logout" type="button" hidden>Sign out</button>
+</header>
 
-  <nav class="ribbon">
-    <a class="brand" href="/">Ranking X-Ray</a>
-    <a class="tab" href="/brief">Content Brief</a>
-    <a class="tab" href="/planner">Content Planner</a>
-    <a class="tab active" href="/">X-Ray</a>
-    <a class="tab" href="/bulk">Search Console</a>
+<main>
+<!-- ====================== SIGN IN ====================== -->
+<section id="login" hidden>
+  <div class="card login">
+    <h1>Pull your Search Console and GA4 data</h1>
+    <p>Sign in with your company Google account. You'll only see the properties your own account can access.</p>
+    <p><a class="btn" href="/api/auth/login">Sign in with Google</a></p>
+    <p class="small">Allowed accounts: <span id="domains">@kingsresearch.com, @datademand.com, @ondot.com, @kingsglobal.com, @kgv.ae, @kingstechmedia.com, @mediaofmedia.com, @underratedclub.com</span></p>
+    <p class="errbox" id="loginError" hidden></p>
+  </div>
+</section>
+
+<!-- ====================== APP ====================== -->
+<section id="app" hidden>
+  <p class="muted small" id="propStatus"></p>
+  <div class="warn" id="accessWarn" hidden></div>
+
+  <nav class="tabs">
+    <button type="button" data-tab="urls" class="on">URL list stats</button>
+    <button type="button" data-tab="gsc">Search Console export</button>
+    <button type="button" data-tab="ga4">GA4 export</button>
   </nav>
 
-  <header>
-    <p class="eyebrow">Source-level diagnostic</p>
-    <h1>Ranking <span class="x">X-Ray</span></h1>
-    <p class="lede">Enter a live page. The X-Ray scans it head to toe, pulls the matching page from each tracked competitor,
-      and shows the weighted reasons they outrank you — depth, schema, in-content links, E-E-A-T and AI-overview coverage.</p>
-    <div class="sites"><b>Cross-checked:</b>
-      <span>marketresearchfuture.com</span><span>futuremarketinsights.com</span>
-      <span>marketsandmarkets.com</span><span>precedenceresearch.com</span>
-      <span>persistencemarketresearch.com</span>
-    </div>
-  </header>
-
-  <div class="console" id="form">
+  <!-- ---------- URL LIST ---------- -->
+  <div class="card panel" data-panel="urls">
+    <h2>Stats for a list of URLs</h2>
+    <p class="lead">Upload a CSV or Excel file, or paste URLs. Your columns are kept and the metrics are added next to them.</p>
     <div class="grid">
-      <div class="full">
-        <label for="url">Your page URL</label>
-        <input type="text" id="url" placeholder="https://www.kingsresearch.com/report/plywood-market-3073"
-               value="https://www.kingsresearch.com/report/plywood-market-3073" />
+      <label>File (.csv, .xlsx, .xls)
+        <input type="file" id="uFile" accept=".csv,.tsv,.txt,.xlsx,.xls">
+      </label>
+      <label>…or paste URLs (one per line, or copied straight from Excel)
+        <textarea id="uPaste" placeholder="https://www.example.com/page-1&#10;https://www.example.com/page-2"></textarea>
+      </label>
+      <div class="wide row">
+        <button class="ghost" type="button" id="uPasteBtn">Use pasted list</button>
+        <span class="small muted" id="uInfo">No list loaded yet.</span>
       </div>
-      <div class="full">
-        <label for="keyword">Primary keyword <span style="color:var(--dim)">(optional — inferred if blank)</span></label>
-        <input type="text" id="keyword" placeholder="plywood market" value="plywood market" />
+      <div class="wide" data-range="u"></div>
+    </div>
+    <div class="grid">
+      <div class="box">
+        <h3><label><input type="checkbox" id="uGscOn" checked>Search Console</label></h3>
+        <label>Property<select id="uGsc"><option value="auto">Auto-detect from the URLs</option></select></label>
+        <label>Country<input id="uCountry" placeholder="All countries (or usa, ind, gbr…)"></label>
       </div>
-      <div class="full">
-        <label>Page type</label>
-        <div class="seg" id="seg">
-          <button type="button" class="seg-btn active" data-type="report" onclick="setType('report')">Report page</button>
-          <button type="button" class="seg-btn" data-type="blog" onclick="setType('blog')">Blog post</button>
-        </div>
-        <div class="seg-hint" id="segHint">Compares against competitors' <b>report pages</b> with report-ranking weights (depth, schema, tables, FAQ).</div>
+      <div class="box">
+        <h3><label>GA4</label></h3>
+        <label>Property<select id="uGa4"><option value="">Don't include GA4</option></select></label>
+        <p class="small muted" id="uGa4Hint"></p>
+        <label>Match URLs as
+          <select id="uGa4Mode">
+            <option value="landing">Landing page (sessions that started on the URL)</option>
+            <option value="page">Any page view of the URL</option>
+          </select>
+        </label>
+        <div class="checks"><label><input type="checkbox" id="uOrganic">Organic Search sessions only</label></div>
+      </div>
+      <div class="box">
+        <h3><label><input type="checkbox" id="uIdxOn">Index status</label></h3>
+        <p class="small muted">Google's URL Inspection verdict for each URL (indexed or not, and why). Slower — about 50 URLs per call, and Google allows 2,000 per property per day.</p>
       </div>
     </div>
-
-    <details class="adv">
-      <summary>Advanced — manual competitor URLs &amp; Search Console</summary>
-      <div class="grid">
-        <div class="full">
-          <label for="competitors">Competitor URLs (comma-separated, optional)</label>
-          <input type="text" id="competitors" placeholder="https://www.precedenceresearch.com/plywood-market, ..." />
-        </div>
-        <div>
-          <label for="gscToken">GSC refresh token (optional)</label>
-          <input type="text" id="gscToken" placeholder="from /api/auth/start" />
-        </div>
-        <div>
-          <label for="gscSite">GSC property URL (optional)</label>
-          <input type="text" id="gscSite" placeholder="https://www.kingsresearch.com/" />
-        </div>
-      </div>
-    </details>
-
-    <div class="row-actions">
-      <button class="run" id="runBtn" onclick="run()">Run X-Ray</button>
-      <span class="status" id="status"></span>
-      <span class="alt-tool">Writing something new? Use the <a href="/brief">Content Brief</a> · Have a draft? Check it in the <a href="/planner">Content Planner</a></span>
-    </div>
+    <div class="row"><button type="button" id="urlsRun">Get stats</button><span class="status" id="urlsStatus"></span></div>
+    <div class="out" id="urlsOut"></div>
   </div>
 
-  <div class="results" id="results"></div>
+  <!-- ---------- GSC EXPORT ---------- -->
+  <div class="card panel" data-panel="gsc" hidden>
+    <h2>Search Console export</h2>
+    <p class="lead">Performance data for any property your account can read, with any mix of dimensions.</p>
+    <div class="grid">
+      <label>Property<select id="gscSite"><option value="">Loading…</option></select></label>
+      <div data-range="gsc"></div>
+      <label>Search type
+        <select id="gscType">
+          <option value="web">Web</option><option value="image">Image</option><option value="video">Video</option>
+          <option value="news">News tab</option><option value="discover">Discover</option><option value="googleNews">Google News</option>
+        </select>
+      </label>
+      <label>Data
+        <select id="gscState">
+          <option value="all">Include fresh data (matches the GSC UI)</option>
+          <option value="final">Final data only</option>
+        </select>
+      </label>
+      <div class="wide">
+        <label>Dimensions</label>
+        <div class="checks">
+          <label><input type="checkbox" name="gscDim" value="query" checked>Query</label>
+          <label><input type="checkbox" name="gscDim" value="page" checked>Page</label>
+          <label><input type="checkbox" name="gscDim" value="country">Country</label>
+          <label><input type="checkbox" name="gscDim" value="device">Device</label>
+          <label><input type="checkbox" name="gscDim" value="date">Date</label>
+          <label><input type="checkbox" name="gscDim" value="searchAppearance">Search appearance</label>
+        </div>
+      </div>
+      <label>Page filter<span class="pair"><select id="gscPageOp"></select><input id="gscPage" placeholder="/report/"></span></label>
+      <label>Query filter<span class="pair"><select id="gscQueryOp"></select><input id="gscQuery" placeholder="market size"></span></label>
+      <label>Country<input id="gscCountry" placeholder="All (or usa, ind, gbr…)"></label>
+      <label>Device
+        <select id="gscDevice"><option value="">All</option><option value="DESKTOP">Desktop</option><option value="MOBILE">Mobile</option><option value="TABLET">Tablet</option></select>
+      </label>
+      <label>Max rows<input id="gscMax" type="number" min="1000" step="1000" value="100000"></label>
+    </div>
+    <div class="row"><button type="button" id="gscRun">Run export</button><span class="status" id="gscStatus"></span></div>
+    <div class="out" id="gscOut"></div>
+  </div>
 
-  <footer>Ranking X-Ray · API at <code>/api/analyze</code> · health at <code>/api/health</code></footer>
-</div>
+  <!-- ---------- GA4 EXPORT ---------- -->
+  <div class="card panel" data-panel="ga4" hidden>
+    <h2>GA4 export</h2>
+    <p class="lead">A GA4 report for any property your account can read.</p>
+    <div class="grid">
+      <label>Property<select id="ga4Prop"><option value="">Loading…</option></select></label>
+      <div data-range="ga4"></div>
+      <label>Report
+        <select id="ga4Preset">
+          <option value="landing">Landing pages</option>
+          <option value="pages">Pages and screens</option>
+          <option value="channels">Channels</option>
+          <option value="sourceMedium">Source / medium</option>
+          <option value="countries">Countries</option>
+          <option value="devices">Devices</option>
+          <option value="daily">Daily trend</option>
+          <option value="custom">Custom…</option>
+        </select>
+      </label>
+      <label>Page path contains<input id="ga4Path" placeholder="/report/"></label>
+      <label id="ga4DimsL" hidden>Dimensions (comma-separated, max 9)<input id="ga4Dims" placeholder="landingPage, sessionSourceMedium"></label>
+      <label id="ga4MetsL" hidden>Metrics (comma-separated, max 10)<input id="ga4Mets" placeholder="sessions, activeUsers, keyEvents"></label>
+      <label>Max rows<input id="ga4Max" type="number" min="1000" step="1000" value="100000"></label>
+      <div class="checks"><label><input type="checkbox" id="ga4Organic">Organic Search sessions only</label></div>
+    </div>
+    <p class="small muted" id="ga4Help" hidden>Field names come from the <a href="https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema" target="_blank" rel="noopener">GA4 Data API schema</a>.</p>
+    <div class="row"><button type="button" id="ga4Run">Run export</button><span class="status" id="ga4Status"></span></div>
+    <div class="out" id="ga4Out"></div>
+  </div>
+</section>
+</main>
 
 <script>
-const $ = (id) => document.getElementById(id);
+"use strict";
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => (typeof n === "number" ? n.toLocaleString(undefined, { maximumFractionDigits: 2 }) : n);
+const isUrl = (v) => /^https?:\/\/\S+$/i.test(String(v ?? "").trim());
+const hostKey = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
+const slug = (s) => String(s).replace(/^sc-domain:/, "").replace(/^https?:\/\//, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+const PAGE = 10000;
+const state = { props: null, table: null, results: {}, range: {} };
 
-let pageType = 'report';
-function setType(t){
-  pageType = t;
-  document.querySelectorAll('.seg-btn').forEach(b=>b.classList.toggle('active', b.dataset.type===t));
-  $("segHint").innerHTML = t==='blog'
-    ? "Compares against competitors' <b>blog articles</b> on the same topic with blog-ranking weights (structure, E-E-A-T, citations, freshness)."
-    : "Compares against competitors' <b>report pages</b> with report-ranking weights (depth, schema, tables, FAQ).";
+const LOGIN_ERRORS = {
+  domain: (e) => `${e || "That account"} is not on an allowed company domain.`,
+  workspace: (e) => `${e || "That account"} is a personal Google account. Sign in with your company Google Workspace account.`,
+  unverified: () => "Google has not verified that account's email address.",
+  state: () => "The sign-in attempt expired or was opened in another tab. Please try again.",
+  denied: () => "Sign-in was cancelled.",
+  token: () => "Google sign-in failed. Please try again.",
+  norefresh: () => "Google did not grant offline access. Please try again.",
+  config: () => "The app is not configured yet.",
+};
+
+/* ---------------- helpers ---------------- */
+function setStatus(key, text, isErr) { const el = $(`#${key}Status`); el.textContent = text || ""; el.classList.toggle("err", !!isErr); }
+function busy(key, on, text) { $(`#${key}Run`).disabled = on; setStatus(key, text || ""); }
+function fail(key, message) { busy(key, false); setStatus(key, message, true); }
+
+async function api(path, body) {
+  const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+  const r = await fetch(path, { credentials: "same-origin", ...opts });
+  let data = {};
+  try { data = await r.json(); } catch { /* not JSON (e.g. a timeout page) */ }
+  if (r.status === 401) { showLogin({}, "Your session ended. Please sign in again."); throw new Error("Signed out."); }
+  if (r.status === 504) throw new Error("Timed out. Try a shorter date range or fewer URLs.");
+  if (!r.ok) throw new Error(data.error || `Request failed (HTTP ${r.status}).`);
+  return data;
 }
-// Auto-flip the toggle when a blog URL is pasted (user can still override).
-document.addEventListener('DOMContentLoaded', ()=>{
-  $("url").addEventListener('input', e=>{
-    if(/\/(blog|insights|articles?)\//i.test(e.target.value)) setType('blog');
-  });
-  // NAV — Enter in the URL or keyword box runs the X-Ray
-  ['url','keyword'].forEach(id => $(id).addEventListener('keydown', e => { if(e.key === 'Enter') run(); }));
+
+/* ---------------- date ranges ---------------- */
+const PRESETS = [["7", "Last 7 days"], ["28", "Last 28 days"], ["90", "Last 3 months"], ["180", "Last 6 months"], ["365", "Last 12 months"], ["486", "Last 16 months"], ["custom", "Custom"]];
+function ymd(d) { const z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }
+function presetDates(days) { const end = new Date(); end.setDate(end.getDate() - 1); const start = new Date(end); start.setDate(start.getDate() - (days - 1)); return [ymd(start), ymd(end)]; }
+function mountRange(key) {
+  const host = document.querySelector(`[data-range="${key}"]`);
+  host.innerHTML = `<label>Date range</label><span class="range"><select aria-label="Date range">${PRESETS.map(([v, t]) => `<option value="${v}"${v === "28" ? " selected" : ""}>${t}</option>`).join("")}</select><input type="date" aria-label="Start date"><span class="muted">to</span><input type="date" aria-label="End date"></span>`;
+  const sel = host.querySelector("select");
+  const [s, e] = host.querySelectorAll("input");
+  const apply = () => { if (sel.value !== "custom") [s.value, e.value] = presetDates(Number(sel.value)); };
+  sel.addEventListener("change", apply);
+  [s, e].forEach((i) => i.addEventListener("change", () => { sel.value = "custom"; }));
+  apply();
+  state.range[key] = () => {
+    if (!s.value || !e.value) throw new Error("Pick a start and an end date.");
+    if (s.value > e.value) throw new Error("The start date is after the end date.");
+    return [s.value, e.value];
+  };
+}
+["u", "gsc", "ga4"].forEach(mountRange);
+
+const OPS = [["contains", "contains"], ["notContains", "doesn't contain"], ["equals", "equals"], ["notEquals", "doesn't equal"], ["includingRegex", "matches regex"], ["excludingRegex", "doesn't match regex"]];
+["#gscPageOp", "#gscQueryOp"].forEach((s) => { $(s).innerHTML = OPS.map(([v, t]) => `<option value="${v}">${t}</option>`).join(""); });
+
+/* ---------------- sign-in state ---------------- */
+function showLogin(me, why) {
+  $("#app").hidden = true; $("#who").hidden = true; $("#logout").hidden = true; $("#login").hidden = false;
+  if (me && me.allowedDomains) $("#domains").textContent = me.allowedDomains.map((d) => "@" + d).join(", ");
+  let text = "";
+  if (typeof why === "string") text = why;
+  else if (why && why.get("error")) text = (LOGIN_ERRORS[why.get("error")] || (() => "Sign-in failed. Please try again."))(why.get("email"));
+  if (me && me.configMissing && me.configMissing.length) text = `Setup incomplete: set ${me.configMissing.join(", ")} in Vercel and redeploy.`;
+  $("#loginError").textContent = text;
+  $("#loginError").hidden = !text;
+}
+
+function showApp(me) {
+  $("#login").hidden = true; $("#app").hidden = false;
+  $("#who").textContent = me.user.email; $("#who").hidden = false; $("#logout").hidden = false;
+  const missing = [!me.access.gsc && "Search Console", !me.access.ga4 && "Google Analytics"].filter(Boolean);
+  if (missing.length) {
+    $("#accessWarn").innerHTML = `You didn't allow ${esc(missing.join(" and "))} access when you signed in, so that data can't be pulled. <a href="/api/auth/login">Sign in again</a> and tick every box on Google's screen.`;
+    $("#accessWarn").hidden = false;
+  }
+  loadProperties();
+}
+
+$("#logout").addEventListener("click", async () => {
+  try { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); } catch { /* ignore */ }
+  location.href = "/";
 });
 
-function escapeHtml(s){ return String(s==null?"":s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-
-async function run(){
-  const url = $("url").value.trim();
-  if(!url){ $("status").textContent = "Enter a page URL first."; return; }
-  const keyword = $("keyword").value.trim();
-  const compRaw = $("competitors").value.trim();
-  const competitors = compRaw ? compRaw.split(",").map(s=>s.trim()).filter(Boolean) : undefined;
-  const gscRefreshToken = $("gscToken").value.trim() || undefined;
-  const gscSiteUrl = $("gscSite").value.trim() || undefined;
-
-  const btn = $("runBtn");
-  btn.disabled = true;
-  $("results").className = "results";
-  $("results").innerHTML = "";
-  let secs = 0;
-  $("status").innerHTML = '<span class="dot"></span>Fetching 5 pages &amp; analysing… 0s';
-  const timer = setInterval(()=>{ secs++; $("status").innerHTML = '<span class="dot"></span>Fetching 5 pages &amp; analysing… '+secs+'s'; }, 1000);
-
+/* ---------------- properties ---------------- */
+async function loadProperties() {
+  $("#propStatus").textContent = "Loading the properties your account can access…";
   try {
-    const body = { url, contentType: pageType };
-    if(keyword) body.keyword = keyword;
-    if(competitors) body.competitors = competitors;
-    if(gscRefreshToken) body.gscRefreshToken = gscRefreshToken;
-    if(gscSiteUrl) body.gscSiteUrl = gscSiteUrl;
+    state.props = await api("/api/properties");
+  } catch (e) {
+    $("#propStatus").textContent = e.message; $("#propStatus").classList.add("err");
+    return;
+  }
+  fillSelects();
+  const p = state.props;
+  const nGsc = p.gsc.sites.filter((s) => s.canQuery).length;
+  const errs = [p.gsc.granted && p.gsc.error && `Search Console: ${p.gsc.error}`, p.ga4.granted && p.ga4.error && `GA4: ${p.ga4.error}`].filter(Boolean);
+  $("#propStatus").textContent = `Your account can read ${fmt(nGsc)} Search Console ${nGsc === 1 ? "property" : "properties"} and ${fmt(p.ga4.properties.length)} GA4 ${p.ga4.properties.length === 1 ? "property" : "properties"}.` + (errs.length ? " " + errs.join(" · ") : "");
+  if (p.ga4.properties.length) {
+    api("/api/properties?streams=1").then((x) => {
+      if (x.ga4 && x.ga4.properties) { state.props.ga4 = x.ga4; fillGa4(); suggestGa4(); }
+    }).catch(() => {});
+  }
+}
 
-    const res = await fetch("/api/analyze", {
-      method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body)
-    });
-    const data = await res.json();
-    clearInterval(timer);
-    $("status").textContent = "";
-    btn.disabled = false;
-    if(!res.ok || data.error){
-      renderError(data); return;
+function fillSelects() {
+  const sites = state.props.gsc.sites || [];
+  const opts = sites.map((s) => `<option value="${esc(s.siteUrl)}"${s.canQuery ? "" : " disabled"}>${esc(s.siteUrl)}${s.canQuery ? "" : " (no data access)"}</option>`).join("");
+  $("#gscSite").innerHTML = `<option value="">${sites.length ? "Choose a property…" : "No Search Console properties"}</option>` + opts;
+  $("#uGsc").innerHTML = `<option value="auto">Auto-detect from the URLs</option>` + opts;
+  fillGa4();
+}
+
+function fillGa4() {
+  const props = state.props.ga4.properties || [];
+  const opts = props.map((p) => `<option value="${esc(p.propertyId)}">${esc(p.account)} › ${esc(p.displayName)} (${esc(p.propertyId)})${p.hosts && p.hosts.length ? " — " + esc(p.hosts.join(", ")) : ""}</option>`).join("");
+  for (const [sel, first] of [["#ga4Prop", props.length ? "Choose a property…" : "No GA4 properties"], ["#uGa4", "Don't include GA4"]]) {
+    const el = $(sel);
+    const keep = el.value;
+    el.innerHTML = `<option value="">${first}</option>` + opts;
+    if (keep) el.value = keep;
+  }
+}
+
+function majorityHost(urls) {
+  const count = new Map();
+  for (const u of urls) { const h = hostKey(u); if (h) count.set(h, (count.get(h) || 0) + 1); }
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+}
+
+function suggestGa4() {
+  const t = state.table;
+  const el = $("#uGa4");
+  if (!t || !state.props || el.dataset.touched) return;
+  const host = majorityHost(t.urls);
+  const match = (state.props.ga4.properties || []).find((p) => (p.hosts || []).includes(host));
+  if (match) { el.value = match.propertyId; $("#uGa4Hint").textContent = `Picked by website: ${host}`; }
+}
+$("#uGa4").addEventListener("change", (e) => { e.target.dataset.touched = "1"; $("#uGa4Hint").textContent = ""; });
+
+/* ---------------- tabs ---------------- */
+$$(".tabs button").forEach((b) => b.addEventListener("click", () => {
+  $$(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== b.dataset.tab; });
+}));
+$("#ga4Preset").addEventListener("change", () => {
+  const custom = $("#ga4Preset").value === "custom";
+  $("#ga4DimsL").hidden = !custom; $("#ga4MetsL").hidden = !custom; $("#ga4Help").hidden = !custom;
+});
+
+/* ---------------- results + downloads ---------------- */
+function showResult(key, r) {
+  state.results[key] = r;
+  const shown = r.rows.slice(0, 200);
+  const numeric = r.columns.map((_, i) => shown.some((row) => typeof row[i] === "number"));
+  $(`#${key}Out`).innerHTML =
+    `<div class="resbar"><b>${fmt(r.rows.length)} rows</b><span class="muted small">${esc(r.summary || "")}</span><span class="sp"></span>` +
+    `<button type="button" class="ghost" data-dl="${key}" data-fmt="csv">Download CSV</button><button type="button" data-dl="${key}" data-fmt="xlsx">Download Excel</button></div>` +
+    (r.errors || []).map((w) => `<div class="errbox">${esc(w)}</div>`).join("") +
+    (r.warnings || []).map((w) => `<div class="warn">${esc(w)}</div>`).join("") +
+    (r.rows.length > 200 ? `<p class="small muted">Showing the first 200 rows. The download has all ${fmt(r.rows.length)}.</p>` : "") +
+    `<div class="tablewrap"><table><thead><tr>${r.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
+    shown.map((row) => `<tr>${r.columns.map((_, i) => `<td${numeric[i] ? ' class="n"' : ""} title="${esc(row[i])}">${esc(fmt(row[i] ?? ""))}</td>`).join("")}</tr>`).join("") +
+    `</tbody></table></div>`;
+}
+
+function csvCell(v) {
+  if (v == null) return "";
+  let s = String(v);
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s; // stop spreadsheet formula injection
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function save(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-dl]");
+  if (!b) return;
+  const r = state.results[b.dataset.dl];
+  if (!r) return;
+  if (b.dataset.fmt === "csv") {
+    const text = "\uFEFF" + [r.columns, ...r.rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+    save(new Blob([text], { type: "text/csv;charset=utf-8" }), r.name + ".csv");
+  } else {
+    if (!window.XLSX) { alert("The Excel library didn't load. Use Download CSV instead."); return; }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([r.columns, ...r.rows]), "Data");
+    XLSX.writeFile(wb, r.name + ".xlsx");
+  }
+});
+
+/* ---------------- Search Console export ---------------- */
+$("#gscRun").addEventListener("click", async () => {
+  const siteUrl = $("#gscSite").value;
+  if (!siteUrl) return fail("gsc", "Choose a property.");
+  let range;
+  try { range = state.range.gsc(); } catch (e) { return fail("gsc", e.message); }
+  const dimensions = $$('input[name="gscDim"]:checked').map((i) => i.value);
+  const filters = [
+    { dimension: "page", operator: $("#gscPageOp").value, expression: $("#gscPage").value },
+    { dimension: "query", operator: $("#gscQueryOp").value, expression: $("#gscQuery").value },
+    { dimension: "country", operator: "equals", expression: $("#gscCountry").value },
+    { dimension: "device", operator: "equals", expression: $("#gscDevice").value },
+  ].filter((f) => f.expression.trim());
+  const max = Math.max(1, Number($("#gscMax").value) || 100000);
+
+  busy("gsc", true, "Starting…");
+  $("#gscOut").innerHTML = "";
+  const rows = [];
+  const errors = [];
+  let columns = [];
+  let startRow = 0;
+  try {
+    for (;;) {
+      const page = await api("/api/gsc", { siteUrl, startDate: range[0], endDate: range[1], dimensions, searchType: $("#gscType").value, dataState: $("#gscState").value, filters, startRow, rowLimit: PAGE });
+      columns = page.columns;
+      for (const r of page.rows) rows.push(r);
+      setStatus("gsc", `${fmt(rows.length)} rows so far…`);
+      if (page.nextStartRow == null || rows.length >= max) break;
+      startRow = page.nextStartRow;
     }
-    renderResults(data);
-  } catch(err){
-    clearInterval(timer);
-    btn.disabled = false;
-    $("status").textContent = "";
-    $("results").className = "results show";
-    $("results").innerHTML = '<div class="banner err"><b>Request failed.</b> '+escapeHtml(err.message)+
-      '</div>';
+  } catch (e) {
+    if (!rows.length) return fail("gsc", e.message);
+    errors.push(`Stopped early: ${e.message}`);
   }
-}
+  if (rows.length > max) rows.length = max;
+  const warnings = [];
+  if (dimensions.includes("query")) warnings.push("Exports that include the query dimension leave out anonymized queries, so totals are lower than the GSC charts.");
+  showResult("gsc", { columns, rows, errors, warnings, name: `gsc_${slug(siteUrl)}_${range[0]}_${range[1]}`, summary: `${siteUrl} · ${range[0]} → ${range[1]}` });
+  busy("gsc", false, "Done.");
+});
 
-function renderError(data){
-  $("results").className = "results show";
-  let hint = data.hint || "";
-  let extra = "";
-  if(data.blocked){
-    extra = '<div class="banner warnb">The site returned a bot-block (HTTP 403) even from the server. ' +
-      'This is the competitor/target protecting against datacenter IPs — not a code error. ' +
-      'Wire a rendering proxy (ScraperAPI / Browserless) via a <code>SCRAPER_API_URL</code> env hook and re-deploy.</div>';
+/* ---------------- GA4 export ---------------- */
+$("#ga4Run").addEventListener("click", async () => {
+  const propertyId = $("#ga4Prop").value;
+  if (!propertyId) return fail("ga4", "Choose a property.");
+  let range;
+  try { range = state.range.ga4(); } catch (e) { return fail("ga4", e.message); }
+  const preset = $("#ga4Preset").value;
+  const max = Math.max(1, Number($("#ga4Max").value) || 100000);
+  const base = {
+    propertyId, startDate: range[0], endDate: range[1], preset,
+    dimensions: $("#ga4Dims").value, metrics: $("#ga4Mets").value,
+    organicOnly: $("#ga4Organic").checked, pathContains: $("#ga4Path").value.trim(),
+  };
+
+  busy("ga4", true, "Starting…");
+  $("#ga4Out").innerHTML = "";
+  const rows = [];
+  const errors = [];
+  const warnings = new Set();
+  let columns = [];
+  let offset = 0;
+  let total = 0;
+  let quota = null;
+  try {
+    for (;;) {
+      const page = await api("/api/ga4", { ...base, offset, limit: PAGE });
+      columns = page.columns; total = page.rowCount; quota = page.quota;
+      for (const r of page.rows) rows.push(r);
+      (page.warnings || []).forEach((w) => warnings.add(w));
+      setStatus("ga4", `${fmt(rows.length)} of ${fmt(total)} rows…`);
+      if (page.nextOffset == null || rows.length >= max) break;
+      offset = page.nextOffset;
+    }
+  } catch (e) {
+    if (!rows.length) return fail("ga4", e.message);
+    errors.push(`Stopped early: ${e.message}`);
   }
-  $("results").innerHTML = '<div class="banner err"><b>'+escapeHtml(data.error||"Error")+'</b>'+
-    (hint? '<div style="margin-top:6px;color:#e8c4bd">'+escapeHtml(hint)+'</div>':'')+
-    (data.status? '<div class="mono" style="margin-top:6px;font-size:12px">status '+data.status+'</div>':'')+
-    '</div>'+extra;
-}
-
-function gaugeSVG(score){
-  const r=52, c=2*Math.PI*r, off=c*(1-score/100);
-  const col = score>=80? 'var(--good)' : score>=60? 'var(--warn)' : 'var(--crit)';
-  return '<svg width="116" height="116" viewBox="0 0 116 116">'+
-    '<circle cx="58" cy="58" r="'+r+'" fill="none" stroke="#1c2733" stroke-width="9"/>'+
-    '<circle cx="58" cy="58" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="9" '+
-    'stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+off+'"/></svg>';
-}
-
-function findingHTML(f){
-  return '<div class="finding"><span class="tag '+f.severity+'">'+f.severity.toUpperCase()+'</span>'+
-    '<span class="f-cat">'+escapeHtml(f.category)+'</span>'+
-    '<div><div class="f-msg">'+escapeHtml(f.message)+'</div>'+
-    (f.detail? '<div class="f-detail">'+escapeHtml(f.detail)+'</div>':'')+'</div></div>';
-}
-
-function rowHTML(k, t, c, better){
-  const tc = better==='target'?'win':'', cc = better==='comp'?'win':'';
-  return '<tr><td class="k">'+escapeHtml(k)+'</td><td class="'+tc+'">'+escapeHtml(t)+
-    '</td><td class="'+cc+'">'+escapeHtml(c)+'</td></tr>';
-}
-
-function linksDetails(title, links){
-  if(!links || !links.length) return '<details class="links"><summary>'+escapeHtml(title)+' (0)</summary></details>';
-  const items = links.slice(0,40).map(l => '<li><span class="a">'+escapeHtml(l.anchor)+
-    '</span><br><span class="h">'+escapeHtml(l.href)+'</span></li>').join("");
-  return '<details class="links"><summary>'+escapeHtml(title)+' ('+links.length+')</summary>'+
-    '<ul class="linklist">'+items+'</ul></details>';
-}
-
-function compCard(comp, tx){
-  if(!comp.found) return '<div class="comp"><div class="comp-head"><span class="comp-dom">'+
-    escapeHtml(comp.site)+'</span></div><div class="banner warnb">No keyword-matched report found by auto-search. '+
-    'Add a SERP provider (<code>SERPER_API_KEY</code> or <code>SERPAPI_KEY</code>) or pass this competitor URL manually.</div></div>';
-
-  if(comp.keywordMatch===false) return '<div class="comp"><div class="comp-head">'+
-    '<span class="comp-dom">'+escapeHtml(comp.site)+'</span>'+
-    '<span class="comp-dom"><a href="'+escapeHtml(comp.url)+'" target="_blank">'+escapeHtml(comp.url)+'</a></span></div>'+
-    '<div class="banner warnb"><b>Excluded — wrong topic.</b> The page found ("'+escapeHtml(comp.pageTitle||comp.url)+
-    '") does not match your keyword, so it was rejected from the comparison. Pass the correct URL manually in Advanced.</div></div>';
-
-  if(comp.found && comp.fetched===false) return '<div class="comp"><div class="comp-head">'+
-    '<span class="comp-dom">'+escapeHtml(comp.site)+'</span>'+
-    '<span class="comp-dom"><a href="'+escapeHtml(comp.url)+'" target="_blank">'+escapeHtml(comp.url)+'</a></span></div>'+
-    '<div class="banner warnb">Found the page but could not fetch it'+(comp.blocked?' (bot-blocked, HTTP 403)':'')+
-    '. A rendering proxy would clear this.</div></div>';
-
-  const cx = comp.xray, v = comp.verdict || {reasons:[]};
-  const reasons = (v.reasons||[]).map(r=>{
-    const cls = r.weight>=7?'hi':r.weight>=4?'mid':'lo';
-    return '<div class="reason"><span class="w '+cls+'">'+r.weight+'</span>'+
-      '<div class="r-body"><b>'+escapeHtml(r.factor)+'</b><div class="r-d">'+escapeHtml(r.detail)+'</div></div></div>';
-  }).join("") || '<div class="banner note">No material disadvantages vs this competitor — you match or lead on tracked signals.</div>';
-
-  const schemaT = (tx.schemaBlocks||[]).join(", ")||"none";
-  const schemaC = (cx.schemaBlocks||[]).join(", ")||"none";
-
-  const table =
-    '<table class="xr"><tr><th>Signal</th><th>You</th><th>'+escapeHtml(comp.site)+'</th></tr>'+
-    rowHTML("Content words (body)", tx.contentWords, cx.contentWords, cx.contentWords>tx.contentWords?'comp':'target')+
-    rowHTML("Content-to-chrome ratio", Math.round((tx.contentRatio||0)*100)+'%', Math.round((cx.contentRatio||0)*100)+'%', cx.contentRatio>tx.contentRatio?'comp':'target')+
-    rowHTML("In-content internal links", tx.inContentInternalCount, cx.inContentInternalCount, cx.inContentInternalCount>tx.inContentInternalCount?'comp':'target')+
-    rowHTML("In-content external citations", tx.inContentExternalCount, cx.inContentExternalCount, cx.inContentExternalCount>tx.inContentExternalCount?'comp':'target')+
-    rowHTML("Chrome links (excluded)", tx.chromeLinkCount, cx.chromeLinkCount)+
-    rowHTML("Total links on page", tx.totalLinkCount, cx.totalLinkCount)+
-    rowHTML("Headings / sections", tx.headings, cx.headings, cx.headings>tx.headings?'comp':'target')+
-    rowHTML("Data tables", tx.tables, cx.tables, cx.tables>tx.tables?'comp':(tx.tables>cx.tables?'target':''))+
-    rowHTML("FAQ Q&A pairs", tx.faqCount, cx.faqCount, cx.faqCount>tx.faqCount?'comp':(tx.faqCount>cx.faqCount?'target':''))+
-    rowHTML("Schema types", schemaT, schemaC, (cx.schemaBlocks||[]).length>(tx.schemaBlocks||[]).length?'comp':'')+
-    rowHTML("Author signal", tx.hasAuthor?'yes':'no', cx.hasAuthor?'yes':'no', cx.hasAuthor&&!tx.hasAuthor?'comp':'')+
-    rowHTML("Reviewer signal", tx.hasReviewer?'yes':'no', cx.hasReviewer?'yes':'no', cx.hasReviewer&&!tx.hasReviewer?'comp':'')+
-    rowHTML("Date signals", tx.hasDates?'yes':'no', cx.hasDates?'yes':'no', cx.hasDates&&!tx.hasDates?'comp':'')+
-    rowHTML("Title length", tx.titleLen, cx.titleLen)+
-    rowHTML("hreflang tags", tx.hreflangCount, cx.hreflangCount, cx.hreflangCount>tx.hreflangCount?'comp':'')+
-    rowHTML("Content images (no alt)", tx.images+' ('+tx.imagesNoAlt+')', cx.images+' ('+cx.imagesNoAlt+')')+
-    '</table>';
-
-  return '<div class="comp"><div class="comp-head">'+
-    '<span class="comp-dom">'+escapeHtml(comp.site)+'</span>'+
-    '<span class="comp-dom"><a href="'+escapeHtml(comp.url)+'" target="_blank">open page ↗</a></span></div>'+
-    (comp.topReason? '<div class="sauce">🥇 Top reason they out-rank you: <b>'+escapeHtml(comp.topReason)+'</b></div>':'')+
-    '<h3 class="section" style="margin-top:18px">Why they rank — weighted</h3>'+
-    '<div class="reasons">'+reasons+'</div>'+
-    '<h3 class="section">Source-level X-ray</h3>'+table+
-    linksDetails("Their in-content internal links", cx.inContentInternal)+
-    linksDetails("Their in-content external citations", cx.inContentExternal)+
-    schemaBlock("Their JSON-LD schema blocks", cx)+
-    '</div>';
-}
-
-function schemaBlock(title, x){
-  const det = x.schemaDetail||[];
-  if(!det.length){
-    return '<details class="links"><summary>'+escapeHtml(title)+' (0 blocks)</summary>'+
-      '<div class="banner warnb" style="margin-top:8px">No JSON-LD structured data found in source.</div></details>';
-  }
-  const items = det.map(d=>{
-    let extra = [];
-    if(d.faqItems) extra.push(d.faqItems+' FAQ items');
-    if(d.author) extra.push('author: '+d.author);
-    if(d.datePublished) extra.push('published: '+d.datePublished);
-    if(d.dateModified) extra.push('modified: '+d.dateModified);
-    return '<li><span class="a"><b>'+escapeHtml(d.type)+'</b>'+
-      (extra.length? ' — '+escapeHtml(extra.join(' · ')):'')+'</span>'+
-      '<span class="h">props: '+escapeHtml((d.props||[]).join(', '))+'</span></li>';
-  }).join("");
-  return '<details class="links" open><summary>'+escapeHtml(title)+' ('+det.length+' blocks)</summary>'+
-    '<ul class="linklist">'+items+'</ul></details>';
-}
-
-function aiSection(ai){
-  if(!ai) return '';
-  if(ai.skipped) return '<h3 class="section">AI recommendations</h3>'+
-    '<div class="banner note">AI step skipped: '+escapeHtml(ai.reason||'')+
-    ' Add <code>OPENAI_API_KEY</code> in Vercel env vars and redeploy to enable.</div>';
-  if(ai.error) return '<h3 class="section">AI recommendations</h3>'+
-    '<div class="banner warnb"><b>AI error:</b> '+escapeHtml(ai.error)+'</div>';
-
-  let html = '<h3 class="section">AI — what to add (synthesized across all sites)</h3>';
-  html += (ai.additions||[]).map((a,i)=>
-    '<div class="finding"><span class="tag info">ADD</span>'+
-    '<div><div class="f-msg"><b>'+escapeHtml(a.what||'')+'</b></div>'+
-    '<div class="f-detail"><b>Why:</b> '+escapeHtml(a.why||'')+'</div>'+
-    '<div class="f-detail"><b>How:</b> '+escapeHtml(a.how||'')+'</div></div></div>'
-  ).join("");
-
-  if(ai.faqAssessment){
-    html += '<div class="banner note" style="margin-top:14px"><b>FAQ coverage:</b> '+escapeHtml(ai.faqAssessment)+'</div>';
-  }
-  if((ai.faqSuggestions||[]).length){
-    html += '<h3 class="section">AI — NEW FAQ questions (not already on your page)</h3><div class="finding"><span class="tag info">NEW FAQ</span><div class="f-msg">'+
-      ai.faqSuggestions.map(q=>escapeHtml(q)).join('<br>')+'</div></div>';
-  }
-  if(ai.contentDraft){
-    html += '<h3 class="section">AI — ready-to-use content draft</h3>'+
-      '<div class="draft"><button class="copybtn" onclick="copyDraft()">Copy draft</button>'+
-      '<pre id="draftText">'+escapeHtml(ai.contentDraft)+'</pre></div>';
-  }
-  if(ai.schemaAssessment){
-    html += '<div class="banner note" style="margin-top:14px"><b>Schema coverage:</b> '+escapeHtml(ai.schemaAssessment)+'</div>';
-  }
-  if((ai.schemaSuggestions||[]).length){
-    html += '<h3 class="section">AI — structured data to add / improve</h3>';
-    html += (ai.schemaSuggestions||[]).map(s=>{
-      const tag = /improve/i.test(s.status||'') ? '<span class="tag warning">IMPROVE</span>' : '<span class="tag info">ADD SCHEMA</span>';
-      const jsonLd = (s.jsonLd||'').trim();
-      return '<div class="finding">'+tag+
-        '<div style="flex:1"><div class="f-msg"><b>'+escapeHtml(s.type||'Schema')+'</b></div>'+
-        (s.why?'<div class="f-detail"><b>Why:</b> '+escapeHtml(s.why)+'</div>':'')+
-        (jsonLd?'<div class="draft" style="margin-top:8px"><button class="copybtn" onclick="copySchema(this)">Copy JSON-LD</button><pre>'+escapeHtml(jsonLd)+'</pre></div>':'')+
-        '</div></div>';
-    }).join("");
-  }
-  return html;
-}
-
-function copySchema(btn){
-  const pre = btn.parentElement.querySelector('pre');
-  if(!pre) return;
-  navigator.clipboard.writeText(pre.textContent).then(()=>{
-    btn.textContent='Copied ✓'; setTimeout(()=>btn.textContent='Copy JSON-LD',1600);
+  if (rows.length > max) rows.length = max;
+  if (total > rows.length && !errors.length) warnings.add(`This report has ${fmt(total)} rows in GA4; the export stopped at your limit of ${fmt(max)}.`);
+  const quotaText = quota && quota.tokensPerDayRemaining != null ? ` · ${fmt(quota.tokensPerDayRemaining)} GA4 quota tokens left today` : "";
+  showResult("ga4", {
+    columns, rows, errors, warnings: [...warnings],
+    name: `ga4_${propertyId}_${preset}_${range[0]}_${range[1]}`,
+    summary: `Property ${propertyId} · ${range[0]} → ${range[1]}${base.organicOnly ? " · Organic Search only" : ""}${quotaText}`,
   });
+  busy("ga4", false, "Done.");
+});
+
+/* ---------------- URL list: reading the file ---------------- */
+async function readTable(file) {
+  const name = file.name.toLowerCase();
+  if (/\.(csv|tsv|txt)$/.test(name)) {
+    const text = await file.text();
+    if (window.XLSX) return firstSheet(XLSX.read(text, { type: "string", raw: true }));
+    return text.split(/\r?\n/).map((l) => l.split(/\t|,/));
+  }
+  if (!window.XLSX) throw new Error("The Excel reader didn't load. Save the file as CSV and try again.");
+  return firstSheet(XLSX.read(await file.arrayBuffer(), { type: "array" }));
+}
+function firstSheet(wb) {
+  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: "" });
 }
 
-function copyDraft(){
-  const el = document.getElementById('draftText');
-  if(!el) return;
-  navigator.clipboard.writeText(el.textContent).then(()=>{
-    const b=document.querySelector('.copybtn'); if(b){ b.textContent='Copied ✓'; setTimeout(()=>b.textContent='Copy draft',1600);}
-  });
+/** Find the column holding the URLs; keep every other column for the output. */
+function detectUrls(grid) {
+  grid = (grid || []).map((r) => (Array.isArray(r) ? r : [r]).map((v) => String(v ?? "").trim())).filter((r) => r.some((v) => v !== ""));
+  if (!grid.length) return null;
+  const width = grid.reduce((w, r) => Math.max(w, r.length), 0);
+  const probe = grid.slice(0, 300);
+  let col = -1;
+  let hits = 0;
+  for (let c = 0; c < width; c++) {
+    const h = probe.filter((r) => isUrl(r[c])).length;
+    if (h > hits) { col = c; hits = h; }
+  }
+  if (col < 0) return null;
+  const hasHeader = !isUrl(grid[0][col]);
+  const header = Array.from({ length: width }, (_, i) => (hasHeader && grid[0][i]) || (i === col ? "URL" : `Column ${i + 1}`));
+  const rows = (hasHeader ? grid.slice(1) : grid).map((r) => Array.from({ length: width }, (_, i) => r[i] ?? ""));
+  return { col, header, rows, urls: rows.map((r) => r[col]) };
 }
 
-function statTile(label, val){
-  return '<div class="tile"><div class="tv">'+escapeHtml(val)+'</div><div class="tl">'+escapeHtml(label)+'</div></div>';
+function setTable(t, label) {
+  if (!t) { state.table = null; $("#uInfo").textContent = "No list loaded yet."; return fail("urls", "No http(s) URLs found. Put full URLs (starting with https://) in one column."); }
+  state.table = t;
+  const n = new Set(t.urls.filter(isUrl)).size;
+  $("#uInfo").textContent = `${label}: ${fmt(t.rows.length)} rows, ${fmt(n)} unique URLs in column "${t.header[t.col]}".`;
+  setStatus("urls", "");
+  suggestGa4();
 }
 
-function renderResults(d){
-  const t = d.target, tx = t.xray;
-  let html = "";
+$("#uFile").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try { setTable(detectUrls(await readTable(f)), f.name); } catch (err) { fail("urls", err.message); }
+});
+$("#uPasteBtn").addEventListener("click", () => {
+  const grid = $("#uPaste").value.split(/\r?\n/).filter((l) => l.trim()).map((l) => l.split("\t"));
+  setTable(detectUrls(grid), "Pasted list");
+});
 
-  html += '<div class="scorecard">'+
-    '<div class="gauge">'+gaugeSVG(t.score)+'<div class="num"><b>'+t.score+'</b><span>On-page</span></div></div>'+
-    '<div class="sc-meta"><h2>'+escapeHtml(t.url)+'</h2>'+
-    '<div class="kw">keyword · '+escapeHtml(d.keyword)+'</div>'+
-    '<div class="upd">'+escapeHtml(d.updateNote||"")+'</div></div></div>';
+/* ---------------- URL list: running ---------------- */
+$("#urlsRun").addEventListener("click", async () => {
+  const t = state.table;
+  if (!t) return fail("urls", "Upload a file or paste some URLs first.");
+  let range;
+  try { range = state.range.u(); } catch (e) { return fail("urls", e.message); }
+  const [startDate, endDate] = range;
+  const urls = [...new Set(t.urls.filter(isUrl))];
+  if (!urls.length) return fail("urls", "No http(s) URLs in the list.");
+  if (urls.length > 5000) return fail("urls", `That's ${fmt(urls.length)} unique URLs. The limit is 5,000 per run, so split the file.`);
+  const wantGsc = $("#uGscOn").checked;
+  const ga4Id = $("#uGa4").value;
+  const wantIdx = $("#uIdxOn").checked;
+  if (!wantGsc && !ga4Id && !wantIdx) return fail("urls", "Turn on at least one source.");
 
-  // GSC
-  if(d.gsc){
-    if(d.gsc.error){
-      html += '<div class="banner warnb"><b>GSC:</b> '+escapeHtml(d.gsc.error)+'</div>';
-    } else {
-      html += '<h3 class="section">Search Console — your page ('+(d.gsc.days||90)+'d)</h3>';
-      if(d.gsc.totals && d.gsc.totals.hasData){
-        const tt=d.gsc.totals;
-        html += '<div class="stats">'+
-          statTile('Clicks', tt.clicks)+
-          statTile('Impressions', tt.impressions)+
-          statTile('CTR', tt.ctr+'%')+
-          statTile('Avg position', tt.position)+
-          '</div>';
-      } else {
-        html += '<div class="banner note">No impressions recorded for this exact URL in the window. '+
-          'Check the property URL and that the page has search traffic.</div>';
+  busy("urls", true, `Fetching stats for ${fmt(urls.length)} URLs…`);
+  $("#urlsOut").innerHTML = "";
+  const errors = [];
+  const warnings = [];
+  let gsc = null;
+  let ga4 = null;
+  const idx = new Map();
+
+  const ga4Job = ga4Id
+    ? api("/api/urls", { source: "ga4", urls, propertyId: ga4Id, startDate, endDate, mode: $("#uGa4Mode").value, organicOnly: $("#uOrganic").checked })
+        .then((r) => { ga4 = r; })
+        .catch((e) => { errors.push(`GA4: ${e.message}`); })
+    : null;
+
+  if (wantGsc || wantIdx) {
+    try {
+      gsc = await api("/api/urls", { source: "gsc", urls, siteUrl: $("#uGsc").value || "auto", startDate, endDate, country: $("#uCountry").value.trim() || undefined });
+    } catch (e) {
+      errors.push(`Search Console: ${e.message}`);
+    }
+  }
+
+  if (wantIdx && gsc) {
+    const list = urls.slice(0, 2000);
+    for (let i = 0; i < list.length; i += 50) {
+      setStatus("urls", `Checking index status: ${fmt(i)} of ${fmt(list.length)}…`);
+      try {
+        const r = await api("/api/urls", { source: "index", urls: list.slice(i, i + 50), siteUrl: gsc.siteUrl });
+        r.results.forEach((x) => idx.set(x.url, x));
+        if (r.rateLimited) { warnings.push("Index status stopped early: Google's URL Inspection rate limit was reached. Run the rest later."); break; }
+      } catch (e) {
+        errors.push(`Index status: ${e.message}`);
+        break;
       }
-      if(d.gsc.findings){ html += d.gsc.findings.map(findingHTML).join(""); }
     }
+    if (urls.length > 2000) warnings.push("Index status covers the first 2,000 URLs (Google allows 2,000 inspections per property per day).");
   }
 
-  html += '<h3 class="section">Your findings &amp; fixes</h3>';
-  const order = {critical:0,warning:1,info:2,good:3};
-  html += [...t.findings].sort((a,b)=>order[a.severity]-order[b.severity]).map(findingHTML).join("");
+  if (ga4Job) { setStatus("urls", "Waiting for GA4…"); await ga4Job; }
 
-  html += '<h3 class="section">Your structured data — every block in source</h3>';
-  html += schemaBlock("Your JSON-LD schema blocks", tx);
+  const gscMap = new Map(((gsc && gsc.results) || []).map((r) => [r.url, r]));
+  const ga4Map = new Map(((ga4 && ga4.results) || []).map((r) => [r.url, r]));
+  const showGsc = wantGsc && gsc;
+  const showIdx = wantIdx && idx.size > 0;
+  const blank = (n) => Array(n).fill("");
 
-  html += '<h3 class="section">Your in-content links (from source)</h3>';
-  html += linksDetails("Internal links in your report body", tx.inContentInternal);
-  html += linksDetails("External citations in your report body", tx.inContentExternal);
+  const columns = [...t.header];
+  if (showGsc) columns.push("GSC Clicks", "GSC Impressions", "GSC CTR (%)", "GSC Avg Position");
+  if (ga4) columns.push("GA4 Sessions", "GA4 Active users", "GA4 New users", "GA4 Engaged sessions", "GA4 Engagement rate (%)", "GA4 Avg engagement time per session (s)", "GA4 Views", "GA4 Key events");
+  if (showIdx) columns.push("Indexed", "Index coverage", "Last crawl");
 
-  html += aiSection(d.ai);
-
-  html += '<h3 class="section">Competitors — '+(d.competitors||[]).length+' cross-checked</h3>';
-  html += (d.competitors||[]).map(c => compCard(c, tx)).join("");
-
-  $("results").innerHTML = html;
-  $("results").className = "results show";
-  // NAV — "Jump to" bar: every section, each competitor by name, and back to the form
-  if(window.AppNav) AppNav.jumpBar($("results"), {
-    prefix: "xr", formId: "form", formLabel: "New scan",
-    extra: [...$("results").querySelectorAll(".comp")].map((c, i) => {
-      const n = c.querySelector(".comp-dom");
-      return { el: c, label: "↳ " + (n ? n.textContent : "Competitor " + (i + 1)) };
-    }),
+  const rows = t.rows.map((r) => {
+    const url = String(r[t.col] || "").trim();
+    const line = r.slice();
+    if (showGsc) {
+      const m = gscMap.get(url);
+      line.push(...(m && m.found ? [m.clicks, m.impressions, m.ctr, m.position] : blank(4)));
+    }
+    if (ga4) {
+      const m = ga4Map.get(url);
+      line.push(...(m && m.found ? [m.sessions, m.activeUsers, m.newUsers, m.engagedSessions, m.engagementRate, m.avgEngagementSec, m.views, m.keyEvents] : blank(8)));
+    }
+    if (showIdx) {
+      const x = idx.get(url);
+      line.push(...(x && x.checked ? [x.indexed === true ? "Yes" : x.indexed === false ? "No" : "Unknown", x.coverageState || "", String(x.lastCrawlTime || "").slice(0, 10)] : blank(3)));
+    }
+    return line;
   });
-  $("results").scrollIntoView({behavior:"smooth", block:"start"});
-}
+
+  if (gsc) {
+    if (gsc.siteReason && gsc.siteReason !== "requested") warnings.push(`Search Console property used: ${gsc.siteUrl} (${gsc.siteReason}).`);
+    if (gsc.partial) warnings.push("Search Console ran out of time before every URL was checked. Split the list into smaller files.");
+    (gsc.errors || []).forEach((e) => errors.push(`Search Console: ${e}`));
+  }
+  if (ga4) (ga4.warnings || []).forEach((w) => warnings.push(`GA4: ${w}`));
+  warnings.push("Blank metric cells mean no data was recorded for that URL in the date range.");
+
+  const summary = [
+    showGsc && `Search Console: ${fmt(gsc.matched)} of ${fmt(gsc.total)} URLs have data`,
+    ga4 && `GA4: ${fmt(ga4.matched)} of ${fmt(ga4.total)} matched (${ga4.mode === "landingPage" ? "landing page" : "page views"}${ga4.organicOnly ? ", organic only" : ""})`,
+    `${startDate} → ${endDate}`,
+  ].filter(Boolean).join(" · ");
+
+  showResult("urls", { columns, rows, errors, warnings, summary, name: `url-stats_${startDate}_${endDate}` });
+  busy("urls", false, "Done.");
+});
+
+/* ---------------- boot ---------------- */
+(async function boot() {
+  const params = new URLSearchParams(location.search);
+  let me = { signedIn: false };
+  try { me = await (await fetch("/api/me", { credentials: "same-origin" })).json(); } catch { /* offline */ }
+  if (!me.signedIn) return showLogin(me, params);
+  if (location.search) history.replaceState(null, "", location.pathname);
+  showApp(me);
+})();
 </script>
 </body>
 </html>
