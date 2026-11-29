@@ -3,268 +3,612 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Search Data Extractor</title>
+<title>Search data extractor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- SheetJS reads uploaded Excel files and writes .xlsx downloads in the browser.
      For production, save this file into the repo and point src at the local copy. -->
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
 <style>
-:root{--bg:#0b0f14;--card:#121922;--field:#0e141b;--line:#1f2a36;--text:#e7edf3;--muted:#8298ad;--accent:#4dd0a7;--ink:#04130d;--err:#ff8a8a;--warn:#f5c86b}
+:root{
+  --canvas:#F3F4F1;--surface:#FFFFFF;--ink:#1C232B;--muted:#5C6773;--faint:#8A949E;
+  --rule:#DADFE3;--rule-strong:#C2C9D0;--row:#ECEEF0;
+  --primary:#2848A8;--primary-hover:#1F3A8C;--primary-soft:#E9EEFB;--ring:#9DB3F0;
+  --ok:#1E7B4A;--bad:#B42318;
+  --caution:#7A5200;--caution-bg:#FFF5DD;--caution-rule:#F0D79A;
+  --error-bg:#FDEDEB;--error-rule:#F2C0BA;
+  /* metric colours follow Search Console's own convention */
+  --m-clicks:#3567D6;--m-impr:#6B43B8;--m-ctr:#0E8577;--m-pos:#D0660F;
+  --m-sess:#2F7D32;--m-views:#5A7184;--m-key:#9A6B00;
+  --r-s:6px;--r-m:10px;
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-c:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html,body{margin:0}
+body{background:var(--canvas);color:var(--ink);font:15px/1.55 var(--font);-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
-a{color:var(--accent)}
-.top{display:flex;align-items:center;gap:14px;padding:14px 24px;border-bottom:1px solid var(--line)}
-.brand{font:600 12px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-right:auto}
-.who{color:var(--muted);font-size:13px}
-main{max-width:1200px;margin:0 auto;padding:20px 24px 60px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
-.login{max-width:560px;margin:70px auto;text-align:center}
-.login h1{font-size:21px;margin:0 0 10px}
-.login p{color:var(--muted)}
-button,.btn{font-family:inherit;font-size:14px;font-weight:600;background:var(--accent);color:var(--ink);border:1px solid var(--accent);border-radius:8px;padding:10px 18px;cursor:pointer;text-decoration:none;display:inline-block}
-button:disabled{opacity:.5;cursor:wait}
-button.ghost{background:transparent;color:var(--muted);border-color:var(--line)}
-button.ghost:hover{color:var(--text);border-color:var(--accent)}
-.tabs{display:flex;gap:8px;margin:12px 0 16px;flex-wrap:wrap}
-.tabs button{background:var(--field);color:var(--text);border-color:var(--line)}
-.tabs button.on{background:var(--accent);color:var(--ink);border-color:var(--accent)}
-.panel h2{font-size:16px;margin:0 0 4px}
-.lead{color:var(--muted);margin:0 0 16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 18px;margin-bottom:16px}
-.wide{grid-column:1/-1}
-label{display:block;font-size:12.5px;color:var(--muted)}
-label>input,label>select,label>textarea{margin-top:5px}
-input,select,textarea{width:100%;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
-input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0}
-input[type=checkbox]{width:auto;margin:0 6px 0 0;vertical-align:-2px}
-input[type=file]{padding:6px}
-textarea{min-height:88px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
-.range{display:flex;gap:8px;align-items:center;margin-top:5px}
-.range select{flex:1.3}.range input{flex:1}
-.checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px}
-.checks label{color:var(--text);font-size:13.5px}
-.pair{display:flex;gap:8px;margin-top:5px}.pair select{flex:0 0 44%}
-.box{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--field)}
-.box h3{margin:0 0 10px}
-.box h3 label{color:var(--text);font-size:14px;font-weight:600}
-.box>label+label,.box>label+p,.box>p+label{margin-top:10px}
-.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.muted{color:var(--muted)}.small{font-size:12.5px}
-.status{font-size:13px;color:var(--muted)}
-.err{color:var(--err)}
-.warn{background:#2a2311;border:1px solid #4a3d16;color:var(--warn);border-radius:8px;padding:9px 12px;margin:8px 0;font-size:13px}
-.errbox{background:#2a1515;border:1px solid #4a2020;color:var(--err);border-radius:8px;padding:9px 12px;margin:8px 0;font-size:13px}
-.out{margin-top:18px}
-.resbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
-.resbar .sp{flex:1}
-.tablewrap{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:10px}
-table{border-collapse:collapse;width:100%;font-size:12.5px}
-th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
-th{position:sticky;top:0;background:#16202b;font-weight:600}
+a{color:var(--primary)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.muted{color:var(--muted)}
+.err{color:var(--bad)}
+
+/* brand mark: four bars in the metric colours */
+.mark{display:inline-flex;align-items:flex-end;gap:3px;height:22px;flex:none}
+.mark i{display:block;width:5px;border-radius:2px}
+.mark i:nth-child(1){height:9px;background:var(--m-clicks)}
+.mark i:nth-child(2){height:16px;background:var(--m-impr)}
+.mark i:nth-child(3){height:12px;background:var(--m-ctr)}
+.mark i:nth-child(4){height:20px;background:var(--m-pos)}
+
+/* sign-in */
+.login{min-height:100vh;display:grid;place-items:center;padding:24px}
+.login-card{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-m);padding:36px 36px 28px;max-width:470px;width:100%}
+.login-card h1{font-size:24px;font-weight:600;letter-spacing:-.01em;margin:16px 0 6px}
+.login-card p{color:var(--muted);margin:0 0 22px}
+.login-card .fine{font-size:13px;margin:20px 0 0}
+
+/* shell */
+.shell{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh}
+.side{background:var(--surface);border-right:1px solid var(--rule);padding:22px 14px;display:flex;flex-direction:column;gap:24px;position:sticky;top:0;height:100vh}
+.brand{display:flex;gap:11px;align-items:center;padding:0 8px;font-weight:600;line-height:1.25}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{all:unset;box-sizing:border-box;cursor:pointer;display:block;padding:9px 12px 9px 13px;border-radius:var(--r-s);border-left:3px solid transparent;font-weight:500}
+.nav button small{display:block;color:var(--muted);font-size:12.5px;font-weight:400}
+.nav button:hover{background:#F2F4F6}
+.nav button[aria-current="page"]{background:var(--primary-soft);border-left-color:var(--primary);color:var(--primary-hover)}
+.nav button:focus-visible{outline:3px solid var(--ring)}
+.me{margin-top:auto;padding:14px 8px 0;border-top:1px solid var(--rule);font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.linkbtn{all:unset;cursor:pointer;color:var(--primary);font-weight:500;display:inline-block;margin-top:4px}
+.linkbtn:focus-visible{outline:3px solid var(--ring)}
+.main{padding:30px 40px 80px;max-width:1260px;width:100%}
+.props{font-size:13px;color:var(--muted);margin:0 0 18px}
+
+/* page header */
+.ph h1{font-size:26px;font-weight:600;letter-spacing:-.015em;margin:0 0 4px}
+.ph p{color:var(--muted);margin:0 0 24px;max-width:70ch}
+
+/* form ledger: label column on the left, fields on the right */
+.form{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-m)}
+.step{display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;padding:22px 24px;border-top:1px solid var(--rule)}
+.step:first-child{border-top:0}
+.step-h{font-weight:600;font-size:15px}
+.step-h small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:3px;line-height:1.45}
+.num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;font-weight:600;margin-right:8px;vertical-align:1px}
+
+label{display:block;font-size:13px;font-weight:500}
+input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{display:block;width:100%;margin-top:6px;background:#fff;border:1px solid var(--rule-strong);border-radius:var(--r-s);padding:8px 10px;font-size:14px;line-height:1.4}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);outline:3px solid var(--primary-soft);outline-offset:0}
+select:disabled{background:#F6F7F8;color:var(--faint)}
+textarea{resize:vertical;min-height:120px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px 20px}
+.mt{margin-top:16px}
+.check{display:flex;align-items:center;gap:8px;font-weight:400;font-size:14px}
+.check input{margin:0;width:16px;height:16px;accent-color:var(--primary)}
+.checks{display:flex;flex-wrap:wrap;gap:10px 24px}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+.range{display:flex;gap:8px;align-items:center;margin-top:6px}
+.range select,.range input{margin-top:0!important}
+.range select{flex:1.4}.range input{flex:1;min-width:0}
+.pair{display:flex;gap:8px;margin-top:6px}
+.pair select,.pair input{margin-top:0!important}
+.pair select{flex:0 0 46%}
+.inline{display:flex;gap:8px;margin-top:6px}
+.inline input{margin-top:0!important}
+
+/* segmented switch */
+.seg{display:inline-flex;border:1px solid var(--rule-strong);border-radius:var(--r-s);overflow:hidden;margin-bottom:16px}
+.seg button{all:unset;cursor:pointer;padding:7px 15px;font-size:14px;font-weight:500;color:var(--muted);border-left:1px solid var(--rule-strong)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg button:focus-visible{outline:3px solid var(--ring);outline-offset:-3px}
+
+/* file drop */
+.drop{position:relative;display:block;border:1.5px dashed var(--rule-strong);border-radius:var(--r-m);padding:26px 18px;text-align:center;cursor:pointer;background:#FAFBFA;font-weight:400}
+.drop:hover,.drop.over{border-color:var(--primary);background:var(--primary-soft)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop b{color:var(--primary);font-weight:600}
+.drop small{display:block;color:var(--muted);margin-top:4px}
+.loaded{margin:16px 0 0;font-size:14px;color:var(--muted)}
+.loaded b{color:var(--ink)}
+
+/* sitemap picker */
+.smlist{border:1px solid var(--rule);border-radius:var(--r-s);max-height:250px;overflow:auto;margin-top:12px}
+.smlist label{display:flex;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--row);font-weight:400;font-size:13.5px}
+.smlist label:last-child{border-bottom:0}
+.smlist span{flex:1;overflow-wrap:anywhere}
+.smlist small{color:var(--muted);font-family:var(--font-c)}
+.smtools{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+
+/* sources */
+.sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.src{border:1px solid var(--rule);border-radius:var(--r-s);padding:12px 14px 14px;margin:0;min-width:0}
+.src legend{padding:0 4px;font-weight:600;font-size:14px}
+.src legend .check{font-weight:600}
+.src > label + label,.src > label + .check,.src > .hint + label{margin-top:12px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--rule-strong);background:#fff;color:var(--ink);border-radius:var(--r-s);padding:8px 15px;font-weight:500;font-size:14px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.small{padding:5px 10px;font-size:13px}
+.actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.status{font-size:13.5px;color:var(--muted)}
+.status.err{color:var(--bad)}
+.progress{height:4px;background:var(--rule);border-radius:2px;overflow:hidden;margin-top:14px;max-width:520px}
+.progress span{display:block;height:100%;width:0;background:var(--primary);transition:width .25s ease}
+
+/* messages */
+.alert{border:1px solid;border-radius:var(--r-s);padding:9px 12px;font-size:13.5px;margin:0 0 10px}
+.alert.caution{background:var(--caution-bg);border-color:var(--caution-rule);color:var(--caution)}
+.alert.error{background:var(--error-bg);border-color:var(--error-rule);color:var(--bad)}
+.alert.info{background:#F3F5F8;border-color:var(--rule);color:var(--muted)}
+
+/* results */
+.results{margin-top:28px}
+.res{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-m);padding:22px 24px 24px}
+.res-head{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+.res-head h2{font-size:19px;margin:0;font-weight:600}
+.res-sum{color:var(--muted);font-size:13.5px;margin:3px 0 0}
+.res-dl{display:flex;gap:8px;flex-wrap:wrap}
+
+.chart{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:16px 0 12px;margin:6px 0 18px}
+.chart-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;font-size:13.5px;color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{all:unset;cursor:pointer;font-size:13px;padding:4px 11px;border-radius:999px;border:1px solid var(--rule-strong);display:inline-flex;align-items:center;gap:7px;color:var(--ink)}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip:focus-visible{outline:3px solid var(--ring)}
+.bars{display:flex;align-items:stretch;gap:4px;height:196px;overflow-x:auto}
+.barcol{all:unset;box-sizing:border-box;cursor:pointer;flex:1 0 58px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;border-radius:var(--r-s);padding:6px 2px 6px}
+.barcol:hover{background:#F3F5F7}
+.barcol[aria-pressed="true"]{background:var(--primary-soft)}
+.barcol:focus-visible{outline:3px solid var(--ring);outline-offset:-3px}
+.barv{font-size:12px;font-variant-numeric:tabular-nums;margin-bottom:5px;white-space:nowrap}
+.bar{width:62%;max-width:44px;border-radius:3px 3px 0 0;background:var(--c);min-height:2px}
+.barcol.partial .bar{background:repeating-linear-gradient(135deg,var(--c) 0 6px,color-mix(in srgb,var(--c) 45%,#fff) 6px 9px)}
+.barl{font-family:var(--font-c);font-size:12px;color:var(--muted);margin-top:7px;white-space:nowrap}
+.barcol[aria-pressed="true"] .barl{color:var(--ink);font-weight:600}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border:1px solid var(--rule);border-radius:var(--r-s);margin-bottom:18px;overflow:hidden}
+.kpi{padding:13px 15px 12px;border-left:1px solid var(--rule);position:relative;min-width:0}
+.kpi:first-child{border-left:0}
+.kpi::before{content:"";position:absolute;left:15px;top:0;width:26px;height:3px;background:var(--c)}
+.kpi-l{display:block;font-size:12.5px;color:var(--muted);margin-top:3px}
+.kpi-v{display:block;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1.3}
+.kpi-d{display:block;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.kpi-d.up{color:var(--ok)}.kpi-d.down{color:var(--bad)}
+
+.tbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.tbar input[type=search]{max-width:300px;margin-top:0!important}
+.viewing{font-weight:600;font-size:14px}
+.count{font-size:13px;color:var(--muted);margin-left:auto}
+.tablewrap{overflow:auto;max-height:640px;border:1px solid var(--rule);border-radius:var(--r-s)}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px}
+th{position:sticky;top:0;z-index:1;background:#F5F6F7;font-family:var(--font-c);font-weight:600;font-size:13px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule-strong);white-space:nowrap;cursor:pointer;user-select:none}
+th:hover{background:#ECEFF2}
+th.n{text-align:right}
+th[aria-sort="ascending"]::after{content:" \25B2";font-size:9px}
+th[aria-sort="descending"]::after{content:" \25BC";font-size:9px}
+td{padding:7px 10px;border-bottom:1px solid var(--row);white-space:nowrap;max-width:440px;overflow:hidden;text-overflow:ellipsis}
 td.n{text-align:right;font-variant-numeric:tabular-nums}
-#propStatus{margin:0}
+td.pos{color:var(--ok)}td.neg{color:var(--bad)}
+tbody tr:hover td{background:#F7F9FC}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+
+/* breakdown dialog */
+dialog{border:0;border-radius:var(--r-m);padding:0;width:min(580px,calc(100vw - 32px));box-shadow:0 24px 60px rgba(20,28,38,.28);color:var(--ink)}
+dialog::backdrop{background:rgba(20,28,38,.45)}
+.bd{padding:24px 26px 22px}
+.bd h2{font-size:19px;margin:0 0 4px;font-weight:600}
+.bd-range{color:var(--muted);margin:0 0 18px;font-size:14px}
+.choices{display:grid;gap:8px}
+.choice{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--rule-strong);border-radius:var(--r-s);padding:12px 14px;cursor:pointer;font-weight:400}
+.choice:has(input:checked){border-color:var(--primary);background:var(--primary-soft)}
+.choice input{margin:4px 0 0;accent-color:var(--primary)}
+.choice b{display:block;font-weight:600;font-size:15px}
+.choice small{color:var(--muted);font-size:13px}
+.bd-preview{margin-top:16px;font-size:13px;color:var(--muted)}
+.bd-preview p{margin:0}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:110px;overflow:auto}
+.pchip{font-family:var(--font-c);font-size:12.5px;border:1px solid var(--rule-strong);border-radius:4px;padding:2px 7px;color:var(--ink);background:#FAFBFA}
+.pchip.partial{border-style:dashed}
+.bd-actions{display:flex;flex-direction:row-reverse;justify-content:flex-start;gap:8px;margin-top:22px}
+@media (prefers-reduced-motion:no-preference){
+  dialog[open]{animation:rise .16s ease-out}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+}
+
+@media (max-width:900px){.step{grid-template-columns:1fr;gap:12px}}
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr}
+  .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px 14px;border-right:0;border-bottom:1px solid var(--rule);gap:12px}
+  .nav{flex-direction:row;overflow-x:auto;width:100%;order:3}
+  .nav button small{display:none}
+  .me{margin:0 0 0 auto;border:0;padding:0;text-align:right}
+  .main{padding:22px 16px 60px}
+}
 </style>
 </head>
 <body>
-<header class="top">
-  <span class="brand">Search Data Extractor</span>
-  <span class="who" id="who" hidden></span>
-  <button class="ghost" id="logout" type="button" hidden>Sign out</button>
-</header>
 
-<main>
 <!-- ====================== SIGN IN ====================== -->
-<section id="login" hidden>
-  <div class="card login">
-    <h1>Pull your Search Console and GA4 data</h1>
-    <p>Sign in with your company Google account. You'll only see the properties your own account can access.</p>
-    <p><a class="btn" href="/api/auth/login">Sign in with Google</a></p>
-    <p class="small">Allowed accounts: <span id="domains">@kingsresearch.com, @datademand.com, @ondot.com, @kingsglobal.com, @kgv.ae, @kingstechmedia.com, @mediaofmedia.com, @underratedclub.com</span></p>
-    <p class="errbox" id="loginError" hidden></p>
+<div class="login" id="login" hidden>
+  <div class="login-card">
+    <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <h1>Search data extractor</h1>
+    <p>Pull Search Console and GA4 data for the properties your own Google account can access.</p>
+    <a class="btn primary" href="/api/auth/login">Sign in with Google</a>
+    <p class="fine">Company Google accounts only: <span id="domains">@kingsresearch.com, @datademand.com, @ondot.com, @kingsglobal.com, @kgv.ae, @kingstechmedia.com, @mediaofmedia.com, @underratedclub.com</span></p>
+    <p class="alert error" id="loginError" hidden></p>
   </div>
-</section>
+</div>
 
 <!-- ====================== APP ====================== -->
-<section id="app" hidden>
-  <p class="muted small" id="propStatus"></p>
-  <div class="warn" id="accessWarn" hidden></div>
+<div class="shell" id="app" hidden>
+  <aside class="side">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Search data<br>extractor</span></div>
+    <nav class="nav" aria-label="Tools">
+      <button type="button" data-tab="urls" aria-current="page">URL stats<small>File, list or sitemap</small></button>
+      <button type="button" data-tab="gsc">Search Console export<small>Any dimensions and filters</small></button>
+      <button type="button" data-tab="ga4">GA4 export<small>Reports for a property</small></button>
+    </nav>
+    <div class="me"><span id="who"></span><br><button type="button" class="linkbtn" id="logout">Sign out</button></div>
+  </aside>
 
-  <nav class="tabs">
-    <button type="button" data-tab="urls" class="on">URL list stats</button>
-    <button type="button" data-tab="gsc">Search Console export</button>
-    <button type="button" data-tab="ga4">GA4 export</button>
-  </nav>
+  <main class="main">
+    <p class="props" id="propStatus"></p>
+    <div class="alert caution" id="accessWarn" hidden></div>
 
-  <!-- ---------- URL LIST ---------- -->
-  <div class="card panel" data-panel="urls">
-    <h2>Stats for a list of URLs</h2>
-    <p class="lead">Upload a CSV or Excel file, or paste URLs. Your columns are kept and the metrics are added next to them.</p>
-    <div class="grid">
-      <label>File (.csv, .xlsx, .xls)
-        <input type="file" id="uFile" accept=".csv,.tsv,.txt,.xlsx,.xls">
-      </label>
-      <label>…or paste URLs (one per line, or copied straight from Excel)
-        <textarea id="uPaste" placeholder="https://www.example.com/page-1&#10;https://www.example.com/page-2"></textarea>
-      </label>
-      <div class="wide row">
-        <button class="ghost" type="button" id="uPasteBtn">Use pasted list</button>
-        <span class="small muted" id="uInfo">No list loaded yet.</span>
-      </div>
-      <div class="wide" data-range="u"></div>
-    </div>
-    <div class="grid">
-      <div class="box">
-        <h3><label><input type="checkbox" id="uGscOn" checked>Search Console</label></h3>
-        <label>Property<select id="uGsc"><option value="auto">Auto-detect from the URLs</option></select></label>
-        <label>Country<input id="uCountry" placeholder="All countries (or usa, ind, gbr…)"></label>
-      </div>
-      <div class="box">
-        <h3><label>GA4</label></h3>
-        <label>Property<select id="uGa4"><option value="">Don't include GA4</option></select></label>
-        <p class="small muted" id="uGa4Hint"></p>
-        <label>Match URLs as
-          <select id="uGa4Mode">
-            <option value="landing">Landing page (sessions that started on the URL)</option>
-            <option value="page">Any page view of the URL</option>
-          </select>
-        </label>
-        <div class="checks"><label><input type="checkbox" id="uOrganic">Organic Search sessions only</label></div>
-      </div>
-      <div class="box">
-        <h3><label><input type="checkbox" id="uIdxOn">Index status</label></h3>
-        <p class="small muted">Google's URL Inspection verdict for each URL (indexed or not, and why). Slower — about 50 URLs per call, and Google allows 2,000 per property per day.</p>
-      </div>
-    </div>
-    <div class="row"><button type="button" id="urlsRun">Get stats</button><span class="status" id="urlsStatus"></span></div>
-    <div class="out" id="urlsOut"></div>
-  </div>
+    <!-- ---------- URL STATS ---------- -->
+    <section data-panel="urls">
+      <header class="ph">
+        <h1>URL stats</h1>
+        <p>Search Console, GA4 and index status for every URL in a file, a pasted list or a sitemap. Each URL is read from its own site's property, and your own columns are kept.</p>
+      </header>
+      <div class="form">
+        <div class="step">
+          <div class="step-h"><span class="num">1</span>URLs<small>Full URLs, starting with https://</small></div>
+          <div>
+            <div class="seg" aria-label="Where the URLs come from">
+              <button type="button" data-src="file" aria-pressed="true">Upload file</button>
+              <button type="button" data-src="paste" aria-pressed="false">Paste</button>
+              <button type="button" data-src="sitemap" aria-pressed="false">Sitemap</button>
+            </div>
 
-  <!-- ---------- GSC EXPORT ---------- -->
-  <div class="card panel" data-panel="gsc" hidden>
-    <h2>Search Console export</h2>
-    <p class="lead">Performance data for any property your account can read, with any mix of dimensions.</p>
-    <div class="grid">
-      <label>Property<select id="gscSite"><option value="">Loading…</option></select></label>
-      <div data-range="gsc"></div>
-      <label>Search type
-        <select id="gscType">
-          <option value="web">Web</option><option value="image">Image</option><option value="video">Video</option>
-          <option value="news">News tab</option><option value="discover">Discover</option><option value="googleNews">Google News</option>
-        </select>
-      </label>
-      <label>Data
-        <select id="gscState">
-          <option value="all">Include fresh data (matches the GSC UI)</option>
-          <option value="final">Final data only</option>
-        </select>
-      </label>
-      <div class="wide">
-        <label>Dimensions</label>
-        <div class="checks">
-          <label><input type="checkbox" name="gscDim" value="query" checked>Query</label>
-          <label><input type="checkbox" name="gscDim" value="page" checked>Page</label>
-          <label><input type="checkbox" name="gscDim" value="country">Country</label>
-          <label><input type="checkbox" name="gscDim" value="device">Device</label>
-          <label><input type="checkbox" name="gscDim" value="date">Date</label>
-          <label><input type="checkbox" name="gscDim" value="searchAppearance">Search appearance</label>
+            <div data-srcpanel="file">
+              <label class="drop" id="drop">
+                <input type="file" id="uFile" accept=".csv,.tsv,.txt,.xlsx,.xls">
+                <span><b>Choose a CSV or Excel file</b> or drop it here</span>
+                <small>The column holding the URLs is found automatically.</small>
+              </label>
+            </div>
+
+            <div data-srcpanel="paste" hidden>
+              <label for="uPaste">One URL per line, or rows copied straight from Excel</label>
+              <textarea id="uPaste" placeholder="https://www.example.com/page-1&#10;https://www.example.com/page-2"></textarea>
+              <div class="actions mt"><button type="button" class="btn" id="uPasteBtn">Use these URLs</button></div>
+            </div>
+
+            <div data-srcpanel="sitemap" hidden>
+              <div class="grid2">
+                <label>Property<select id="smProp"><option value="">Loading…</option></select></label>
+                <label>Sitemap submitted in Search Console<select id="smPick" disabled><option value="">Choose a property first</option></select></label>
+              </div>
+              <label class="mt" for="smUrl">Or enter any sitemap URL on your sites</label>
+              <div class="inline"><input id="smUrl" placeholder="https://www.example.com/sitemap.xml"><button type="button" class="btn" id="smLoad">Read sitemap</button></div>
+              <p class="hint" id="smStatus"></p>
+              <div id="smChildren" hidden>
+                <div class="smlist" id="smList"></div>
+                <div class="smtools">
+                  <button type="button" class="btn small" id="smAll">Select all</button>
+                  <button type="button" class="btn small" id="smNone">Clear</button>
+                  <button type="button" class="btn primary small" id="smRead">Read selected sitemaps</button>
+                </div>
+              </div>
+            </div>
+
+            <p class="loaded" id="uInfo">No URLs loaded yet.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-h"><span class="num">2</span>Sources<small>Pick any combination.</small></div>
+          <div class="sources">
+            <fieldset class="src">
+              <legend><label class="check"><input type="checkbox" id="uGscOn" checked>Search Console</label></legend>
+              <label>Property<select id="uGsc"><option value="auto">Auto: each URL from its own site's property</option></select></label>
+              <label>Country<input id="uCountry" placeholder="All countries, or usa, ind, gbr…"></label>
+            </fieldset>
+            <fieldset class="src">
+              <legend>GA4</legend>
+              <label>Property<select id="uGa4"><option value="">Don't include GA4</option></select></label>
+              <p class="hint" id="uGa4Hint"></p>
+              <label>Count
+                <select id="uGa4Mode">
+                  <option value="landing">Sessions that started on the URL</option>
+                  <option value="page">Any view of the URL</option>
+                </select>
+              </label>
+              <label class="check"><input type="checkbox" id="uOrganic">Organic Search sessions only</label>
+            </fieldset>
+            <fieldset class="src">
+              <legend><label class="check"><input type="checkbox" id="uIdxOn">Index status</label></legend>
+              <p class="hint">Google's indexing verdict for each URL. Slower: about 50 URLs per call, and Google allows 2,000 per property per day.</p>
+            </fieldset>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-h"><span class="num">3</span>Dates<small>You'll choose a total, week-on-week or month-on-month report next.</small></div>
+          <div>
+            <div class="grid2"><div data-range="u"></div></div>
+            <div class="actions mt"><button type="button" class="btn primary" id="urlsRun">Get stats</button><span class="status" id="urlsStatus"></span></div>
+            <div class="progress" id="urlsProg" hidden><span></span></div>
+          </div>
         </div>
       </div>
-      <label>Page filter<span class="pair"><select id="gscPageOp"></select><input id="gscPage" placeholder="/report/"></span></label>
-      <label>Query filter<span class="pair"><select id="gscQueryOp"></select><input id="gscQuery" placeholder="market size"></span></label>
-      <label>Country<input id="gscCountry" placeholder="All (or usa, ind, gbr…)"></label>
-      <label>Device
-        <select id="gscDevice"><option value="">All</option><option value="DESKTOP">Desktop</option><option value="MOBILE">Mobile</option><option value="TABLET">Tablet</option></select>
-      </label>
-      <label>Max rows<input id="gscMax" type="number" min="1000" step="1000" value="100000"></label>
-    </div>
-    <div class="row"><button type="button" id="gscRun">Run export</button><span class="status" id="gscStatus"></span></div>
-    <div class="out" id="gscOut"></div>
-  </div>
+      <div class="results" id="urlsOut"></div>
+    </section>
 
-  <!-- ---------- GA4 EXPORT ---------- -->
-  <div class="card panel" data-panel="ga4" hidden>
-    <h2>GA4 export</h2>
-    <p class="lead">A GA4 report for any property your account can read.</p>
-    <div class="grid">
-      <label>Property<select id="ga4Prop"><option value="">Loading…</option></select></label>
-      <div data-range="ga4"></div>
-      <label>Report
-        <select id="ga4Preset">
-          <option value="landing">Landing pages</option>
-          <option value="pages">Pages and screens</option>
-          <option value="channels">Channels</option>
-          <option value="sourceMedium">Source / medium</option>
-          <option value="countries">Countries</option>
-          <option value="devices">Devices</option>
-          <option value="daily">Daily trend</option>
-          <option value="custom">Custom…</option>
-        </select>
-      </label>
-      <label>Page path contains<input id="ga4Path" placeholder="/report/"></label>
-      <label id="ga4DimsL" hidden>Dimensions (comma-separated, max 9)<input id="ga4Dims" placeholder="landingPage, sessionSourceMedium"></label>
-      <label id="ga4MetsL" hidden>Metrics (comma-separated, max 10)<input id="ga4Mets" placeholder="sessions, activeUsers, keyEvents"></label>
-      <label>Max rows<input id="ga4Max" type="number" min="1000" step="1000" value="100000"></label>
-      <div class="checks"><label><input type="checkbox" id="ga4Organic">Organic Search sessions only</label></div>
+    <!-- ---------- SEARCH CONSOLE EXPORT ---------- -->
+    <section data-panel="gsc" hidden>
+      <header class="ph">
+        <h1>Search Console export</h1>
+        <p>Performance data for any property your account can read, with any mix of dimensions and filters.</p>
+      </header>
+      <div class="form">
+        <div class="step">
+          <div class="step-h">Property and dates</div>
+          <div>
+            <div class="grid2">
+              <label>Property<select id="gscSite"><option value="">Loading…</option></select></label>
+              <div data-range="gsc"></div>
+            </div>
+            <div class="grid2 mt">
+              <label>Search type
+                <select id="gscType">
+                  <option value="web">Web</option><option value="image">Image</option><option value="video">Video</option>
+                  <option value="news">News tab</option><option value="discover">Discover</option><option value="googleNews">Google News</option>
+                </select>
+              </label>
+              <label>Data
+                <select id="gscState">
+                  <option value="all">Include fresh data (matches the Search Console charts)</option>
+                  <option value="final">Final data only</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-h">Dimensions<small>Each row is one combination of these.</small></div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" name="gscDim" value="query" checked>Query</label>
+            <label class="check"><input type="checkbox" name="gscDim" value="page" checked>Page</label>
+            <label class="check"><input type="checkbox" name="gscDim" value="country">Country</label>
+            <label class="check"><input type="checkbox" name="gscDim" value="device">Device</label>
+            <label class="check"><input type="checkbox" name="gscDim" value="date">Date</label>
+            <label class="check"><input type="checkbox" name="gscDim" value="searchAppearance">Search appearance</label>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-h">Filters<small>Optional.</small></div>
+          <div class="grid2">
+            <label>Page<span class="pair"><select id="gscPageOp" aria-label="Page filter type"></select><input id="gscPage" placeholder="/report/" aria-label="Page filter value"></span></label>
+            <label>Query<span class="pair"><select id="gscQueryOp" aria-label="Query filter type"></select><input id="gscQuery" placeholder="market size" aria-label="Query filter value"></span></label>
+            <label>Country<input id="gscCountry" placeholder="All, or usa, ind, gbr…"></label>
+            <label>Device
+              <select id="gscDevice"><option value="">All</option><option value="DESKTOP">Desktop</option><option value="MOBILE">Mobile</option><option value="TABLET">Tablet</option></select>
+            </label>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-h">Run</div>
+          <div>
+            <div class="grid2"><label>Max rows per period<input id="gscMax" type="number" min="1000" step="1000" value="100000"></label></div>
+            <div class="actions mt"><button type="button" class="btn primary" id="gscRun">Run export</button><span class="status" id="gscStatus"></span></div>
+            <div class="progress" id="gscProg" hidden><span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="results" id="gscOut"></div>
+    </section>
+
+    <!-- ---------- GA4 EXPORT ---------- -->
+    <section data-panel="ga4" hidden>
+      <header class="ph">
+        <h1>GA4 export</h1>
+        <p>A GA4 report for any property your account can read.</p>
+      </header>
+      <div class="form">
+        <div class="step">
+          <div class="step-h">Property and dates</div>
+          <div class="grid2">
+            <label>Property<select id="ga4Prop"><option value="">Loading…</option></select></label>
+            <div data-range="ga4"></div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-h">Report</div>
+          <div>
+            <div class="grid2">
+              <label>Report
+                <select id="ga4Preset">
+                  <option value="landing">Landing pages</option>
+                  <option value="pages">Pages and screens</option>
+                  <option value="channels">Channels</option>
+                  <option value="sourceMedium">Source / medium</option>
+                  <option value="countries">Countries</option>
+                  <option value="devices">Devices</option>
+                  <option value="daily">Daily trend</option>
+                  <option value="custom">Custom…</option>
+                </select>
+              </label>
+              <label>Page path contains<input id="ga4Path" placeholder="/report/"></label>
+              <label id="ga4DimsL" hidden>Dimensions, comma-separated (up to 9)<input id="ga4Dims" placeholder="landingPage, sessionSourceMedium"></label>
+              <label id="ga4MetsL" hidden>Metrics, comma-separated (up to 10)<input id="ga4Mets" placeholder="sessions, activeUsers, keyEvents"></label>
+            </div>
+            <p class="hint" id="ga4Help" hidden>Field names come from the <a href="https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema" target="_blank" rel="noopener">GA4 Data API schema</a>.</p>
+            <label class="check mt"><input type="checkbox" id="ga4Organic">Organic Search sessions only</label>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-h">Run</div>
+          <div>
+            <div class="grid2"><label>Max rows per period<input id="ga4Max" type="number" min="1000" step="1000" value="100000"></label></div>
+            <div class="actions mt"><button type="button" class="btn primary" id="ga4Run">Run export</button><span class="status" id="ga4Status"></span></div>
+            <div class="progress" id="ga4Prog" hidden><span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="results" id="ga4Out"></div>
+    </section>
+  </main>
+</div>
+
+<!-- ====================== BREAKDOWN DIALOG ====================== -->
+<dialog id="breakdown" aria-labelledby="bdTitle">
+  <form method="dialog" class="bd">
+    <h2 id="bdTitle">How should this report be broken down?</h2>
+    <p class="bd-range" id="bdRange"></p>
+    <div class="choices">
+      <label class="choice"><input type="radio" name="bd" value="total"><span><b>One total</b><small>A single set of figures for the whole date range.</small></span></label>
+      <label class="choice"><input type="radio" name="bd" value="week"><span><b>Week on week</b><small>Monday to Sunday, with the change from the previous week.</small></span></label>
+      <label class="choice"><input type="radio" name="bd" value="month"><span><b>Month on month</b><small>Calendar months, with the change from the previous month.</small></span></label>
     </div>
-    <p class="small muted" id="ga4Help" hidden>Field names come from the <a href="https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema" target="_blank" rel="noopener">GA4 Data API schema</a>.</p>
-    <div class="row"><button type="button" id="ga4Run">Run export</button><span class="status" id="ga4Status"></span></div>
-    <div class="out" id="ga4Out"></div>
-  </div>
-</section>
-</main>
+    <div class="bd-preview" id="bdPreview"></div>
+    <div class="bd-actions">
+      <button value="run" class="btn primary" id="bdRun">Run report</button>
+      <button value="cancel" class="btn">Cancel</button>
+    </div>
+  </form>
+</dialog>
 
 <script>
 "use strict";
-const $ = (s) => document.querySelector(s);
-const $$ = (s) => [...document.querySelectorAll(s)];
+/* ================= basics ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmt = (n) => (typeof n === "number" ? n.toLocaleString(undefined, { maximumFractionDigits: 2 }) : n);
+const nf = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: d }) : "–");
+const compact = (n) => (Number.isFinite(n) ? new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n) : "–");
+const fmtCell = (v) => (typeof v === "number" ? v.toLocaleString("en-US", { maximumFractionDigits: 2 }) : v ?? "");
 const isUrl = (v) => /^https?:\/\/\S+$/i.test(String(v ?? "").trim());
 const hostKey = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 const slug = (s) => String(s).replace(/^sc-domain:/, "").replace(/^https?:\/\//, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 const PAGE = 10000;
-const state = { props: null, table: null, results: {}, range: {} };
-
-const LOGIN_ERRORS = {
-  domain: (e) => `${e || "That account"} is not on an allowed company domain.`,
-  workspace: (e) => `${e || "That account"} is a personal Google account. Sign in with your company Google Workspace account.`,
-  unverified: () => "Google has not verified that account's email address.",
-  state: () => "The sign-in attempt expired or was opened in another tab. Please try again.",
-  denied: () => "Sign-in was cancelled.",
-  token: () => "Google sign-in failed. Please try again.",
-  norefresh: () => "Google did not grant offline access. Please try again.",
-  config: () => "The app is not configured yet.",
+const MAX_RUN_URLS = 25000;
+const state = { props: null, table: null, smIndex: null, results: {}, range: {}, preset: {} };
+const store = {
+  get(k, d) { try { return localStorage.getItem("gx." + k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("gx." + k, v); } catch { /* storage off */ } },
 };
 
-/* ---------------- helpers ---------------- */
+const LOGIN_ERRORS = {
+  domain: (e) => `${e || "That account"} isn't on an allowed company domain.`,
+  workspace: (e) => `${e || "That account"} is a personal Google account. Sign in with your company Google Workspace account.`,
+  unverified: () => "Google hasn't verified that account's email address.",
+  state: () => "The sign-in attempt expired or was opened in another tab. Try again.",
+  denied: () => "Sign-in was cancelled.",
+  token: () => "Google sign-in failed. Try again.",
+  norefresh: () => "Google didn't grant offline access. Try again.",
+  config: () => "The app isn't configured yet.",
+};
+
+/* ================= status helpers ================= */
 function setStatus(key, text, isErr) { const el = $(`#${key}Status`); el.textContent = text || ""; el.classList.toggle("err", !!isErr); }
-function busy(key, on, text) { $(`#${key}Run`).disabled = on; setStatus(key, text || ""); }
+function progress(key, frac) {
+  const bar = $(`#${key}Prog`);
+  bar.hidden = frac == null;
+  if (frac != null) bar.firstElementChild.style.width = `${Math.round(Math.min(1, Math.max(0, frac)) * 100)}%`;
+}
+function busy(key, on, text) { $(`#${key}Run`).disabled = on; setStatus(key, text || ""); if (!on) progress(key, null); }
 function fail(key, message) { busy(key, false); setStatus(key, message, true); }
 
 async function api(path, body) {
   const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
   const r = await fetch(path, { credentials: "same-origin", ...opts });
   let data = {};
-  try { data = await r.json(); } catch { /* not JSON (e.g. a timeout page) */ }
-  if (r.status === 401) { showLogin({}, "Your session ended. Please sign in again."); throw new Error("Signed out."); }
-  if (r.status === 504) throw new Error("Timed out. Try a shorter date range or fewer URLs.");
+  try { data = await r.json(); } catch { /* not JSON, e.g. a timeout page */ }
+  if (r.status === 401) {
+    showLogin({}, "Your session ended. Sign in again to continue.");
+    const e = new Error("Signed out.");
+    e.signedOut = true;
+    throw e;
+  }
+  if (r.status === 504) throw new Error("The request timed out. Try a shorter date range or fewer URLs.");
   if (!r.ok) throw new Error(data.error || `Request failed (HTTP ${r.status}).`);
   return data;
 }
 
-/* ---------------- date ranges ---------------- */
-const PRESETS = [["7", "Last 7 days"], ["28", "Last 28 days"], ["90", "Last 3 months"], ["180", "Last 6 months"], ["365", "Last 12 months"], ["486", "Last 16 months"], ["custom", "Custom"]];
-function ymd(d) { const z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }
-function presetDates(days) { const end = new Date(); end.setDate(end.getDate() - 1); const start = new Date(end); start.setDate(start.getDate() - (days - 1)); return [ymd(start), ymd(end)]; }
+/** Run async tasks with bounded concurrency. Each task handles its own errors. */
+async function runTasks(tasks, size, onTick) {
+  let done = 0;
+  const queue = tasks.slice();
+  await Promise.all(Array.from({ length: Math.min(size, queue.length) }, async () => {
+    while (queue.length) {
+      const t = queue.shift();
+      await t();
+      done++;
+      if (onTick) onTick(done, tasks.length);
+    }
+  }));
+}
+
+/* ================= dates and periods ================= */
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const D = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const S = (d) => d.toISOString().slice(0, 10);
+const addDays = (d, n) => new Date(d.getTime() + n * 86400000);
+
+function spanLabel(a, b) {
+  const thisYear = new Date().getFullYear();
+  const sameYear = a.getUTCFullYear() === b.getUTCFullYear();
+  const yr = sameYear && b.getUTCFullYear() === thisYear ? "" : `, ${b.getUTCFullYear()}`;
+  if (S(a) === S(b)) return `${MON[a.getUTCMonth()]} ${a.getUTCDate()}${yr}`;
+  if (sameYear && a.getUTCMonth() === b.getUTCMonth()) return `${MON[a.getUTCMonth()]} ${a.getUTCDate()}–${b.getUTCDate()}${yr}`;
+  const ay = sameYear ? "" : `, ${a.getUTCFullYear()}`;
+  return `${MON[a.getUTCMonth()]} ${a.getUTCDate()}${ay} – ${MON[b.getUTCMonth()]} ${b.getUTCDate()}${yr}`;
+}
+
+const PRESETS = [
+  ["d7", "Last 7 days"], ["d28", "Last 28 days"], ["d90", "Last 3 months"], ["d180", "Last 6 months"],
+  ["d365", "Last 12 months"], ["d486", "Last 16 months"],
+  ["w4", "Last 4 full weeks"], ["w8", "Last 8 full weeks"], ["w12", "Last 12 full weeks"],
+  ["m3", "Last 3 full months"], ["m6", "Last 6 full months"], ["m12", "Last 12 full months"],
+  ["custom", "Custom"],
+];
+function presetRange(id) {
+  const now = new Date();
+  const yesterday = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const n = Number(id.slice(1));
+  if (id[0] === "w") {
+    const end = addDays(yesterday, -(yesterday.getUTCDay() % 7)); // most recent Sunday
+    return [S(addDays(end, -(7 * n - 1))), S(end)];
+  }
+  if (id[0] === "m") {
+    const end = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 0));
+    const start = new Date(Date.UTC(now.getFullYear(), now.getMonth() - n, 1));
+    return [S(start), S(end)];
+  }
+  return [S(addDays(yesterday, -(n - 1))), S(yesterday)];
+}
+
 function mountRange(key) {
-  const host = document.querySelector(`[data-range="${key}"]`);
-  host.innerHTML = `<label>Date range</label><span class="range"><select aria-label="Date range">${PRESETS.map(([v, t]) => `<option value="${v}"${v === "28" ? " selected" : ""}>${t}</option>`).join("")}</select><input type="date" aria-label="Start date"><span class="muted">to</span><input type="date" aria-label="End date"></span>`;
+  const host = $(`[data-range="${key}"]`);
+  host.innerHTML = `<label for="${key}Dates">Date range</label><div class="range"><select id="${key}Dates">${PRESETS.map(([v, t]) => `<option value="${v}"${v === "d28" ? " selected" : ""}>${t}</option>`).join("")}</select><input type="date" aria-label="Start date"><span class="muted">to</span><input type="date" aria-label="End date"></div>`;
   const sel = host.querySelector("select");
   const [s, e] = host.querySelectorAll("input");
-  const apply = () => { if (sel.value !== "custom") [s.value, e.value] = presetDates(Number(sel.value)); };
+  const apply = () => { if (sel.value !== "custom") [s.value, e.value] = presetRange(sel.value); };
   sel.addEventListener("change", apply);
   [s, e].forEach((i) => i.addEventListener("change", () => { sel.value = "custom"; }));
   apply();
+  state.preset[key] = () => sel.value;
   state.range[key] = () => {
     if (!s.value || !e.value) throw new Error("Pick a start and an end date.");
     if (s.value > e.value) throw new Error("The start date is after the end date.");
@@ -273,24 +617,98 @@ function mountRange(key) {
 }
 ["u", "gsc", "ga4"].forEach(mountRange);
 
-const OPS = [["contains", "contains"], ["notContains", "doesn't contain"], ["equals", "equals"], ["notEquals", "doesn't equal"], ["includingRegex", "matches regex"], ["excludingRegex", "doesn't match regex"]];
-["#gscPageOp", "#gscQueryOp"].forEach((s) => { $(s).innerHTML = OPS.map(([v, t]) => `<option value="${v}">${t}</option>`).join(""); });
+const MAX_PERIODS = { total: 1, week: 26, month: 16 };
+const NOUN = { total: "period", week: "week", month: "month" };
 
-/* ---------------- sign-in state ---------------- */
+function buildPeriods(startStr, endStr, mode) {
+  const start = D(startStr);
+  const end = D(endStr);
+  const out = [];
+  if (mode === "week") {
+    let ws = addDays(start, -((start.getUTCDay() + 6) % 7)); // Monday on or before the start
+    while (ws <= end) {
+      const we = addDays(ws, 6);
+      const s = ws < start ? start : ws;
+      const e = we > end ? end : we;
+      out.push({ startDate: S(s), endDate: S(e), label: spanLabel(s, e), partial: s > ws || e < we });
+      ws = addDays(ws, 7);
+    }
+    return out;
+  }
+  if (mode === "month") {
+    let ms = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+    while (ms <= end) {
+      const me = new Date(Date.UTC(ms.getUTCFullYear(), ms.getUTCMonth() + 1, 0));
+      const s = ms < start ? start : ms;
+      const e = me > end ? end : me;
+      const partial = s > ms || e < me;
+      out.push({ startDate: S(s), endDate: S(e), label: partial ? spanLabel(s, e) : `${MON[ms.getUTCMonth()]} ${ms.getUTCFullYear()}`, partial });
+      ms = new Date(Date.UTC(ms.getUTCFullYear(), ms.getUTCMonth() + 1, 1));
+    }
+    return out;
+  }
+  return [{ startDate: startStr, endDate: endStr, label: spanLabel(start, end), partial: false }];
+}
+
+/* ================= breakdown dialog ================= */
+function defaultMode(key) {
+  const p = state.preset[key] ? state.preset[key]() : "";
+  if (p[0] === "w") return "week";
+  if (p[0] === "m") return "month";
+  return store.get("breakdown", "total");
+}
+
+function askBreakdown(range, key) {
+  const dlg = $("#breakdown");
+  const radios = $$('input[name="bd"]', dlg);
+  const first = defaultMode(key);
+  radios.forEach((r) => { r.checked = r.value === first; });
+  $("#bdRange").textContent = `${spanLabel(D(range[0]), D(range[1]))} (${range[0]} to ${range[1]})`;
+  const current = () => (radios.find((r) => r.checked) || radios[0]).value;
+  const update = () => {
+    const mode = current();
+    const periods = buildPeriods(range[0], range[1], mode);
+    const tooMany = periods.length > MAX_PERIODS[mode];
+    $("#bdRun").disabled = tooMany;
+    const partial = periods.some((p) => p.partial);
+    $("#bdPreview").innerHTML = mode === "total"
+      ? "<p>One query for the whole date range.</p>"
+      : tooMany
+        ? `<p class="err">That's ${periods.length} ${NOUN[mode]}s. The limit is ${MAX_PERIODS[mode]}, so shorten the date range.</p>`
+        : `<p>${periods.length} ${NOUN[mode]}${periods.length === 1 ? "" : "s"}, each queried separately.${partial ? " Dashed ones are partial: the date range covers only part of them." : ""}</p>` +
+          `<div class="pchips">${periods.map((p) => `<span class="pchip${p.partial ? " partial" : ""}">${esc(p.label)}</span>`).join("")}</div>`;
+  };
+  radios.forEach((r) => { r.onchange = update; });
+  update();
+  return new Promise((resolve) => {
+    dlg.returnValue = "";
+    dlg.onclose = () => {
+      if (dlg.returnValue !== "run") return resolve(null);
+      const mode = current();
+      store.set("breakdown", mode);
+      resolve({ mode, periods: buildPeriods(range[0], range[1], mode) });
+    };
+    dlg.showModal();
+  });
+}
+
+/* ================= sign-in state ================= */
 function showLogin(me, why) {
-  $("#app").hidden = true; $("#who").hidden = true; $("#logout").hidden = true; $("#login").hidden = false;
+  $("#app").hidden = true;
+  $("#login").hidden = false;
   if (me && me.allowedDomains) $("#domains").textContent = me.allowedDomains.map((d) => "@" + d).join(", ");
   let text = "";
   if (typeof why === "string") text = why;
-  else if (why && why.get("error")) text = (LOGIN_ERRORS[why.get("error")] || (() => "Sign-in failed. Please try again."))(why.get("email"));
+  else if (why && why.get("error")) text = (LOGIN_ERRORS[why.get("error")] || (() => "Sign-in failed. Try again."))(why.get("email"));
   if (me && me.configMissing && me.configMissing.length) text = `Setup incomplete: set ${me.configMissing.join(", ")} in Vercel and redeploy.`;
   $("#loginError").textContent = text;
   $("#loginError").hidden = !text;
 }
 
 function showApp(me) {
-  $("#login").hidden = true; $("#app").hidden = false;
-  $("#who").textContent = me.user.email; $("#who").hidden = false; $("#logout").hidden = false;
+  $("#login").hidden = true;
+  $("#app").hidden = false;
+  $("#who").textContent = me.user.email;
   const missing = [!me.access.gsc && "Search Console", !me.access.ga4 && "Google Analytics"].filter(Boolean);
   if (missing.length) {
     $("#accessWarn").innerHTML = `You didn't allow ${esc(missing.join(" and "))} access when you signed in, so that data can't be pulled. <a href="/api/auth/login">Sign in again</a> and tick every box on Google's screen.`;
@@ -304,21 +722,23 @@ $("#logout").addEventListener("click", async () => {
   location.href = "/";
 });
 
-/* ---------------- properties ---------------- */
+/* ================= properties ================= */
 async function loadProperties() {
   $("#propStatus").textContent = "Loading the properties your account can access…";
   try {
     state.props = await api("/api/properties");
   } catch (e) {
-    $("#propStatus").textContent = e.message; $("#propStatus").classList.add("err");
+    $("#propStatus").textContent = e.message;
+    $("#propStatus").classList.add("err");
     return;
   }
   fillSelects();
   const p = state.props;
   const nGsc = p.gsc.sites.filter((s) => s.canQuery).length;
+  const nGa4 = p.ga4.properties.length;
   const errs = [p.gsc.granted && p.gsc.error && `Search Console: ${p.gsc.error}`, p.ga4.granted && p.ga4.error && `GA4: ${p.ga4.error}`].filter(Boolean);
-  $("#propStatus").textContent = `Your account can read ${fmt(nGsc)} Search Console ${nGsc === 1 ? "property" : "properties"} and ${fmt(p.ga4.properties.length)} GA4 ${p.ga4.properties.length === 1 ? "property" : "properties"}.` + (errs.length ? " " + errs.join(" · ") : "");
-  if (p.ga4.properties.length) {
+  $("#propStatus").textContent = `Your account can read ${nf(nGsc)} Search Console ${nGsc === 1 ? "property" : "properties"} and ${nf(nGa4)} GA4 ${nGa4 === 1 ? "property" : "properties"}.` + (errs.length ? " " + errs.join(" ") : "");
+  if (nGa4) {
     api("/api/properties?streams=1").then((x) => {
       if (x.ga4 && x.ga4.properties) { state.props.ga4 = x.ga4; fillGa4(); suggestGa4(); }
     }).catch(() => {});
@@ -328,182 +748,62 @@ async function loadProperties() {
 function fillSelects() {
   const sites = state.props.gsc.sites || [];
   const opts = sites.map((s) => `<option value="${esc(s.siteUrl)}"${s.canQuery ? "" : " disabled"}>${esc(s.siteUrl)}${s.canQuery ? "" : " (no data access)"}</option>`).join("");
-  $("#gscSite").innerHTML = `<option value="">${sites.length ? "Choose a property…" : "No Search Console properties"}</option>` + opts;
-  $("#uGsc").innerHTML = `<option value="auto">Auto-detect from the URLs</option>` + opts;
+  const first = sites.length ? "Choose a property…" : "No Search Console properties";
+  $("#gscSite").innerHTML = `<option value="">${first}</option>` + opts;
+  $("#smProp").innerHTML = `<option value="">${first}</option>` + opts;
+  $("#uGsc").innerHTML = `<option value="auto">Auto: each URL from its own site's property</option>` + opts;
   fillGa4();
 }
 
 function fillGa4() {
   const props = state.props.ga4.properties || [];
-  const opts = props.map((p) => `<option value="${esc(p.propertyId)}">${esc(p.account)} › ${esc(p.displayName)} (${esc(p.propertyId)})${p.hosts && p.hosts.length ? " — " + esc(p.hosts.join(", ")) : ""}</option>`).join("");
-  for (const [sel, first] of [["#ga4Prop", props.length ? "Choose a property…" : "No GA4 properties"], ["#uGa4", "Don't include GA4"]]) {
-    const el = $(sel);
-    const keep = el.value;
-    el.innerHTML = `<option value="">${first}</option>` + opts;
-    if (keep) el.value = keep;
-  }
-}
-
-function majorityHost(urls) {
-  const count = new Map();
-  for (const u of urls) { const h = hostKey(u); if (h) count.set(h, (count.get(h) || 0) + 1); }
-  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+  const opts = props.map((p) => `<option value="${esc(p.propertyId)}">${esc(p.account)} › ${esc(p.displayName)} (${esc(p.propertyId)})${p.hosts && p.hosts.length ? ", " + esc(p.hosts.join(", ")) : ""}</option>`).join("");
+  const one = $("#ga4Prop");
+  const keepOne = one.value;
+  one.innerHTML = `<option value="">${props.length ? "Choose a property…" : "No GA4 properties"}</option>` + opts;
+  if (keepOne) one.value = keepOne;
+  const list = $("#uGa4");
+  const keepList = list.value;
+  list.innerHTML = `<option value="">Don't include GA4</option><option value="auto">Auto: each URL from its own site's property</option>` + opts;
+  if (keepList) list.value = keepList;
 }
 
 function suggestGa4() {
   const t = state.table;
   const el = $("#uGa4");
   if (!t || !state.props || el.dataset.touched) return;
-  const host = majorityHost(t.urls);
-  const match = (state.props.ga4.properties || []).find((p) => (p.hosts || []).includes(host));
-  if (match) { el.value = match.propertyId; $("#uGa4Hint").textContent = `Picked by website: ${host}`; }
+  const hosts = new Set(t.urls.map(hostKey));
+  const n = (state.props.ga4.properties || []).filter((p) => (p.hosts || []).some((h) => hosts.has(h))).length;
+  if (n) {
+    el.value = "auto";
+    $("#uGa4Hint").textContent = `${n} GA4 ${n === 1 ? "property matches" : "properties match"} the sites in your list.`;
+  }
 }
 $("#uGa4").addEventListener("change", (e) => { e.target.dataset.touched = "1"; $("#uGa4Hint").textContent = ""; });
 
-/* ---------------- tabs ---------------- */
-$$(".tabs button").forEach((b) => b.addEventListener("click", () => {
-  $$(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+/* ================= navigation ================= */
+$$(".nav button").forEach((b) => b.addEventListener("click", () => {
+  $$(".nav button").forEach((x) => x.removeAttribute("aria-current"));
+  b.setAttribute("aria-current", "page");
   $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== b.dataset.tab; });
 }));
+
+$$(".seg button[data-src]").forEach((b) => b.addEventListener("click", () => {
+  $$(".seg button[data-src]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  $$("[data-srcpanel]").forEach((p) => { p.hidden = p.dataset.srcpanel !== b.dataset.src; });
+}));
+
 $("#ga4Preset").addEventListener("change", () => {
   const custom = $("#ga4Preset").value === "custom";
-  $("#ga4DimsL").hidden = !custom; $("#ga4MetsL").hidden = !custom; $("#ga4Help").hidden = !custom;
+  $("#ga4DimsL").hidden = !custom;
+  $("#ga4MetsL").hidden = !custom;
+  $("#ga4Help").hidden = !custom;
 });
 
-/* ---------------- results + downloads ---------------- */
-function showResult(key, r) {
-  state.results[key] = r;
-  const shown = r.rows.slice(0, 200);
-  const numeric = r.columns.map((_, i) => shown.some((row) => typeof row[i] === "number"));
-  $(`#${key}Out`).innerHTML =
-    `<div class="resbar"><b>${fmt(r.rows.length)} rows</b><span class="muted small">${esc(r.summary || "")}</span><span class="sp"></span>` +
-    `<button type="button" class="ghost" data-dl="${key}" data-fmt="csv">Download CSV</button><button type="button" data-dl="${key}" data-fmt="xlsx">Download Excel</button></div>` +
-    (r.errors || []).map((w) => `<div class="errbox">${esc(w)}</div>`).join("") +
-    (r.warnings || []).map((w) => `<div class="warn">${esc(w)}</div>`).join("") +
-    (r.rows.length > 200 ? `<p class="small muted">Showing the first 200 rows. The download has all ${fmt(r.rows.length)}.</p>` : "") +
-    `<div class="tablewrap"><table><thead><tr>${r.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
-    shown.map((row) => `<tr>${r.columns.map((_, i) => `<td${numeric[i] ? ' class="n"' : ""} title="${esc(row[i])}">${esc(fmt(row[i] ?? ""))}</td>`).join("")}</tr>`).join("") +
-    `</tbody></table></div>`;
-}
+const OPS = [["contains", "contains"], ["notContains", "doesn't contain"], ["equals", "equals"], ["notEquals", "doesn't equal"], ["includingRegex", "matches regex"], ["excludingRegex", "doesn't match regex"]];
+["#gscPageOp", "#gscQueryOp"].forEach((s) => { $(s).innerHTML = OPS.map(([v, t]) => `<option value="${v}">${t}</option>`).join(""); });
 
-function csvCell(v) {
-  if (v == null) return "";
-  let s = String(v);
-  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s; // stop spreadsheet formula injection
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-function save(blob, name) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-}
-document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-dl]");
-  if (!b) return;
-  const r = state.results[b.dataset.dl];
-  if (!r) return;
-  if (b.dataset.fmt === "csv") {
-    const text = "\uFEFF" + [r.columns, ...r.rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
-    save(new Blob([text], { type: "text/csv;charset=utf-8" }), r.name + ".csv");
-  } else {
-    if (!window.XLSX) { alert("The Excel library didn't load. Use Download CSV instead."); return; }
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([r.columns, ...r.rows]), "Data");
-    XLSX.writeFile(wb, r.name + ".xlsx");
-  }
-});
-
-/* ---------------- Search Console export ---------------- */
-$("#gscRun").addEventListener("click", async () => {
-  const siteUrl = $("#gscSite").value;
-  if (!siteUrl) return fail("gsc", "Choose a property.");
-  let range;
-  try { range = state.range.gsc(); } catch (e) { return fail("gsc", e.message); }
-  const dimensions = $$('input[name="gscDim"]:checked').map((i) => i.value);
-  const filters = [
-    { dimension: "page", operator: $("#gscPageOp").value, expression: $("#gscPage").value },
-    { dimension: "query", operator: $("#gscQueryOp").value, expression: $("#gscQuery").value },
-    { dimension: "country", operator: "equals", expression: $("#gscCountry").value },
-    { dimension: "device", operator: "equals", expression: $("#gscDevice").value },
-  ].filter((f) => f.expression.trim());
-  const max = Math.max(1, Number($("#gscMax").value) || 100000);
-
-  busy("gsc", true, "Starting…");
-  $("#gscOut").innerHTML = "";
-  const rows = [];
-  const errors = [];
-  let columns = [];
-  let startRow = 0;
-  try {
-    for (;;) {
-      const page = await api("/api/gsc", { siteUrl, startDate: range[0], endDate: range[1], dimensions, searchType: $("#gscType").value, dataState: $("#gscState").value, filters, startRow, rowLimit: PAGE });
-      columns = page.columns;
-      for (const r of page.rows) rows.push(r);
-      setStatus("gsc", `${fmt(rows.length)} rows so far…`);
-      if (page.nextStartRow == null || rows.length >= max) break;
-      startRow = page.nextStartRow;
-    }
-  } catch (e) {
-    if (!rows.length) return fail("gsc", e.message);
-    errors.push(`Stopped early: ${e.message}`);
-  }
-  if (rows.length > max) rows.length = max;
-  const warnings = [];
-  if (dimensions.includes("query")) warnings.push("Exports that include the query dimension leave out anonymized queries, so totals are lower than the GSC charts.");
-  showResult("gsc", { columns, rows, errors, warnings, name: `gsc_${slug(siteUrl)}_${range[0]}_${range[1]}`, summary: `${siteUrl} · ${range[0]} → ${range[1]}` });
-  busy("gsc", false, "Done.");
-});
-
-/* ---------------- GA4 export ---------------- */
-$("#ga4Run").addEventListener("click", async () => {
-  const propertyId = $("#ga4Prop").value;
-  if (!propertyId) return fail("ga4", "Choose a property.");
-  let range;
-  try { range = state.range.ga4(); } catch (e) { return fail("ga4", e.message); }
-  const preset = $("#ga4Preset").value;
-  const max = Math.max(1, Number($("#ga4Max").value) || 100000);
-  const base = {
-    propertyId, startDate: range[0], endDate: range[1], preset,
-    dimensions: $("#ga4Dims").value, metrics: $("#ga4Mets").value,
-    organicOnly: $("#ga4Organic").checked, pathContains: $("#ga4Path").value.trim(),
-  };
-
-  busy("ga4", true, "Starting…");
-  $("#ga4Out").innerHTML = "";
-  const rows = [];
-  const errors = [];
-  const warnings = new Set();
-  let columns = [];
-  let offset = 0;
-  let total = 0;
-  let quota = null;
-  try {
-    for (;;) {
-      const page = await api("/api/ga4", { ...base, offset, limit: PAGE });
-      columns = page.columns; total = page.rowCount; quota = page.quota;
-      for (const r of page.rows) rows.push(r);
-      (page.warnings || []).forEach((w) => warnings.add(w));
-      setStatus("ga4", `${fmt(rows.length)} of ${fmt(total)} rows…`);
-      if (page.nextOffset == null || rows.length >= max) break;
-      offset = page.nextOffset;
-    }
-  } catch (e) {
-    if (!rows.length) return fail("ga4", e.message);
-    errors.push(`Stopped early: ${e.message}`);
-  }
-  if (rows.length > max) rows.length = max;
-  if (total > rows.length && !errors.length) warnings.add(`This report has ${fmt(total)} rows in GA4; the export stopped at your limit of ${fmt(max)}.`);
-  const quotaText = quota && quota.tokensPerDayRemaining != null ? ` · ${fmt(quota.tokensPerDayRemaining)} GA4 quota tokens left today` : "";
-  showResult("ga4", {
-    columns, rows, errors, warnings: [...warnings],
-    name: `ga4_${propertyId}_${preset}_${range[0]}_${range[1]}`,
-    summary: `Property ${propertyId} · ${range[0]} → ${range[1]}${base.organicOnly ? " · Organic Search only" : ""}${quotaText}`,
-  });
-  busy("ga4", false, "Done.");
-});
-
-/* ---------------- URL list: reading the file ---------------- */
+/* ================= URL list: file, paste ================= */
 async function readTable(file) {
   const name = file.name.toLowerCase();
   if (/\.(csv|tsv|txt)$/.test(name)) {
@@ -538,127 +838,817 @@ function detectUrls(grid) {
 }
 
 function setTable(t, label) {
-  if (!t) { state.table = null; $("#uInfo").textContent = "No list loaded yet."; return fail("urls", "No http(s) URLs found. Put full URLs (starting with https://) in one column."); }
+  if (!t) {
+    state.table = null;
+    $("#uInfo").textContent = "No URLs loaded yet.";
+    setStatus("urls", "No http(s) URLs found. Put full URLs (starting with https://) in one column.", true);
+    return;
+  }
   state.table = t;
   const n = new Set(t.urls.filter(isUrl)).size;
-  $("#uInfo").textContent = `${label}: ${fmt(t.rows.length)} rows, ${fmt(n)} unique URLs in column "${t.header[t.col]}".`;
-  setStatus("urls", "");
+  $("#uInfo").innerHTML = `Loaded <b>${nf(n)} unique URLs</b> from ${esc(label)}${t.rows.length !== n ? ` (${nf(t.rows.length)} rows)` : ""}. URL column: "${esc(t.header[t.col])}".`;
+  setStatus("urls", n > MAX_RUN_URLS ? `That's more than ${nf(MAX_RUN_URLS)} URLs. Split the list to run it.` : "", n > MAX_RUN_URLS);
   suggestGa4();
 }
 
-$("#uFile").addEventListener("change", async (e) => {
-  const f = e.target.files[0];
-  if (!f) return;
-  try { setTable(detectUrls(await readTable(f)), f.name); } catch (err) { fail("urls", err.message); }
-});
+async function loadFile(f) {
+  try { setTable(detectUrls(await readTable(f)), f.name); } catch (err) { setStatus("urls", err.message, true); }
+}
+const drop = $("#drop");
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+$("#uFile").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) loadFile(f); });
 $("#uPasteBtn").addEventListener("click", () => {
   const grid = $("#uPaste").value.split(/\r?\n/).filter((l) => l.trim()).map((l) => l.split("\t"));
-  setTable(detectUrls(grid), "Pasted list");
+  setTable(detectUrls(grid), "the pasted list");
 });
 
-/* ---------------- URL list: running ---------------- */
+/* ================= URL list: sitemaps ================= */
+function setSm(text, isErr) { const el = $("#smStatus"); el.textContent = text || ""; el.classList.toggle("err", !!isErr); }
+
+$("#smProp").addEventListener("change", async () => {
+  const site = $("#smProp").value;
+  const pick = $("#smPick");
+  pick.disabled = true;
+  pick.innerHTML = `<option value="">${site ? "Loading sitemaps…" : "Choose a property first"}</option>`;
+  if (!site) return;
+  try {
+    const r = await api(`/api/sitemaps?site=${encodeURIComponent(site)}`);
+    pick.innerHTML = r.sitemaps.length
+      ? `<option value="">Choose a sitemap…</option>` + r.sitemaps.map((s) => `<option value="${esc(s.path)}">${esc(s.path)}${s.isIndex ? " (index)" : s.submitted ? ` (${nf(s.submitted)} URLs)` : ""}</option>`).join("")
+      : `<option value="">No sitemaps submitted for this property</option>`;
+    pick.disabled = !r.sitemaps.length;
+  } catch (e) {
+    if (!e.signedOut) pick.innerHTML = `<option value="">${esc(e.message)}</option>`;
+  }
+});
+$("#smPick").addEventListener("change", () => {
+  const v = $("#smPick").value;
+  if (v) { $("#smUrl").value = v; readSitemap(v); }
+});
+$("#smLoad").addEventListener("click", () => readSitemap($("#smUrl").value.trim()));
+$("#smUrl").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); readSitemap($("#smUrl").value.trim()); } });
+
+async function readSitemap(url) {
+  if (!isUrl(url)) return setSm("Enter a full sitemap URL starting with https://.", true);
+  setSm("Reading the sitemap…");
+  $("#smChildren").hidden = true;
+  $("#smLoad").disabled = true;
+  try {
+    const r = await api("/api/sitemaps", { url });
+    if (r.kind === "index") {
+      state.smIndex = r;
+      $("#smList").innerHTML = r.sitemaps.map((s, i) => `<label><input type="checkbox" value="${i}" checked><span>${esc(s.loc)}</span>${s.lastmod ? `<small>${esc(s.lastmod.slice(0, 10))}</small>` : ""}</label>`).join("");
+      $("#smChildren").hidden = false;
+      setSm(`This is a sitemap index with ${nf(r.sitemaps.length)} sitemaps. Choose which ones to read.`);
+    } else {
+      useSitemapUrls([{ sitemap: r.url, urls: r.urls, truncated: r.truncated, count: r.count }]);
+    }
+  } catch (e) {
+    if (!e.signedOut) setSm(e.message, true);
+  } finally {
+    $("#smLoad").disabled = false;
+  }
+}
+
+$("#smAll").addEventListener("click", () => $$("#smList input").forEach((i) => { i.checked = true; }));
+$("#smNone").addEventListener("click", () => $$("#smList input").forEach((i) => { i.checked = false; }));
+$("#smRead").addEventListener("click", async () => {
+  const picks = $$("#smList input:checked").map((i) => state.smIndex.sitemaps[Number(i.value)].loc);
+  if (!picks.length) return setSm("Choose at least one sitemap.", true);
+  const parts = [];
+  let total = 0;
+  $("#smRead").disabled = true;
+  await runTasks(picks.map((loc) => async () => {
+    if (total >= MAX_RUN_URLS) return;
+    try {
+      const r = await api("/api/sitemaps", { url: loc });
+      if (r.kind === "index") parts.push({ sitemap: loc, urls: [], error: "this is another sitemap index; read it on its own" });
+      else { parts.push({ sitemap: r.url, urls: r.urls, truncated: r.truncated, count: r.count }); total += r.urls.length; }
+    } catch (e) {
+      if (!e.signedOut) parts.push({ sitemap: loc, urls: [], error: e.message });
+    }
+  }), 3, (d, n) => setSm(`Reading sitemaps: ${d} of ${n}…`));
+  $("#smRead").disabled = false;
+  useSitemapUrls(parts);
+});
+
+function useSitemapUrls(parts) {
+  const rows = [];
+  const problems = [];
+  for (const p of parts) {
+    if (p.error) problems.push(`${p.sitemap}: ${p.error}.`);
+    if (p.truncated) problems.push(`${p.sitemap}: only the first ${nf(p.urls.length)} of ${nf(p.count)} URLs were read.`);
+    for (const [loc, lastmod] of p.urls) rows.push([loc, lastmod || "", p.sitemap]);
+  }
+  if (rows.length > MAX_RUN_URLS) {
+    problems.push(`Kept the first ${nf(MAX_RUN_URLS)} URLs, the limit per run.`);
+    rows.length = MAX_RUN_URLS;
+  }
+  if (!rows.length) return setSm(problems[0] || "No URLs found in that sitemap.", true);
+  setTable({ col: 0, header: ["URL", "Last modified", "Sitemap"], rows, urls: rows.map((r) => r[0]) }, parts.length === 1 ? "the sitemap" : `${parts.length} sitemaps`);
+  setSm(problems.join(" "), false);
+}
+
+/* ================= results: metrics, chart, table ================= */
+function fmtMetric(m, v, short) {
+  if (v == null || !Number.isFinite(v)) return "–";
+  if (m.fmt === "pct") return `${nf(v, 2)}%`;
+  if (m.fmt === "pos") return nf(v, 1);
+  return short ? compact(v) : nf(v, 0);
+}
+
+function gscMetricSet(tot) {
+  const C = tot.reduce((n, t) => n + t.c, 0);
+  const I = tot.reduce((n, t) => n + t.im, 0);
+  const PW = tot.reduce((n, t) => n + t.pw, 0);
+  return [
+    { id: "clicks", label: "Clicks", color: "var(--m-clicks)", fmt: "int", better: "up", values: tot.map((t) => t.c), all: C },
+    { id: "impr", label: "Impressions", color: "var(--m-impr)", fmt: "int", better: "up", values: tot.map((t) => t.im), all: I },
+    { id: "ctr", label: "CTR", color: "var(--m-ctr)", fmt: "pct", better: "up", values: tot.map((t) => (t.im ? (t.c / t.im) * 100 : null)), all: I ? (C / I) * 100 : null },
+    { id: "pos", label: "Avg position", color: "var(--m-pos)", fmt: "pos", better: "down", values: tot.map((t) => (t.im ? t.pw / t.im : null)), all: I ? PW / I : null },
+  ];
+}
+function ga4MetricSet(tot) {
+  const S2 = tot.reduce((n, t) => n + t.sessions, 0);
+  const E = tot.reduce((n, t) => n + t.engaged, 0);
+  const K = tot.reduce((n, t) => n + t.keyEvents, 0);
+  return [
+    { id: "sessions", label: "Sessions", color: "var(--m-sess)", fmt: "int", better: "up", values: tot.map((t) => t.sessions), all: S2 },
+    { id: "eng", label: "Engagement rate", color: "var(--m-views)", fmt: "pct", better: "up", values: tot.map((t) => (t.sessions ? (t.engaged / t.sessions) * 100 : null)), all: S2 ? (E / S2) * 100 : null },
+    { id: "key", label: "Key events", color: "var(--m-key)", fmt: "int", better: "up", values: tot.map((t) => t.keyEvents), all: K },
+  ];
+}
+const roundFor = (m, v) => (v == null || !Number.isFinite(v) ? "" : m.fmt === "int" ? Math.round(v) : +v.toFixed(2));
+function totalsSheet(periods, metrics) {
+  return {
+    name: "Totals",
+    columns: [{ label: "Period" }, { label: "Start date" }, { label: "End date" }, ...metrics.map((m) => ({ label: m.fmt === "pct" ? `${m.label} (%)` : m.label, num: true }))],
+    rows: periods.map((p, i) => [p.label, p.startDate, p.endDate, ...metrics.map((m) => roundFor(m, m.values[i]))]),
+  };
+}
+
+function showResults(key, R) {
+  R.sel = R.periods.length > 1 ? -1 : 0;
+  R.metric = R.metrics.length ? R.metrics[0].id : null;
+  R.sort = null;
+  R.filter = "";
+  R.cache = new Map();
+  state.results[key] = R;
+  renderResults(key);
+  $(`#${key}Out`).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+}
+
+function currentView(R) {
+  if (R.sel < 0 || !R.periodView) return R.overview;
+  if (!R.cache.has(R.sel)) R.cache.set(R.sel, R.periodView(R.sel));
+  return R.cache.get(R.sel);
+}
+
+function deltaText(m, cur, prev) {
+  if (!Number.isFinite(cur) || !Number.isFinite(prev)) return "";
+  const diff = cur - prev;
+  if (Math.abs(diff) < 1e-9) return `<span class="kpi-d">No change from the previous ${"period"}</span>`;
+  const good = m.better === "down" ? diff < 0 : diff > 0;
+  const sign = diff > 0 ? "+" : "";
+  const abs = m.fmt === "pct" ? `${sign}${nf(diff, 2)} pts` : m.fmt === "pos" ? `${sign}${nf(diff, 1)}` : `${sign}${nf(diff, 0)}`;
+  const rel = m.fmt === "int" && prev ? ` (${sign}${nf((diff / prev) * 100, 1)}%)` : "";
+  return `<span class="kpi-d ${good ? "up" : "down"}">${abs}${rel}</span>`;
+}
+
+function renderResults(key) {
+  const R = state.results[key];
+  const multi = R.periods.length > 1;
+  const noun = NOUN[R.mode] || "period";
+  const m = R.metrics.find((x) => x.id === R.metric);
+
+  let chart = "";
+  if (multi && m) {
+    const vals = m.values.map((v) => (Number.isFinite(v) ? v : 0));
+    const max = Math.max(...vals, 0) || 1;
+    chart = `<div class="chart">
+      <div class="chart-top"><span>${esc(m.label)} by ${noun}. Select a ${noun} to see its rows.</span>
+        <div class="chips">${R.metrics.map((x) => `<button type="button" class="chip" style="--c:${x.color}" data-metric="${x.id}" aria-pressed="${x.id === m.id}">${esc(x.label)}</button>`).join("")}</div></div>
+      <div class="bars">${R.periods.map((p, i) => `<button type="button" class="barcol${p.partial ? " partial" : ""}" data-period="${i}" aria-pressed="${R.sel === i}" aria-label="${esc(p.label)}: ${esc(fmtMetric(m, m.values[i]))}"><span class="barv">${esc(fmtMetric(m, m.values[i], true))}</span><span class="bar" style="--c:${m.color};height:${Math.max(2, Math.round((vals[i] / max) * 132))}px"></span><span class="barl">${esc(p.label)}</span></button>`).join("")}</div>
+    </div>`;
+  }
+
+  const i = R.sel;
+  const kpis = R.metrics.length ? `<div class="kpis">${R.metrics.map((x) => {
+    const v = i >= 0 ? x.values[i] : x.all;
+    const d = i > 0 ? deltaText(x, x.values[i], x.values[i - 1]) : "";
+    return `<div class="kpi" style="--c:${x.color}"><span class="kpi-l">${esc(x.label)}</span><span class="kpi-v">${esc(fmtMetric(x, v))}</span>${d}</div>`;
+  }).join("")}</div>` : "";
+
+  const viewing = !multi ? "" : i < 0 ? `All ${noun}s` : `${R.periods[i].label}${i > 0 ? `, compared with ${R.periods[i - 1].label}` : ""}`;
+  $(`#${key}Out`).innerHTML = `<div class="res">
+    <div class="res-head"><div><h2>Results</h2><p class="res-sum">${esc(R.summary)}</p></div>
+      <div class="res-dl"><button type="button" class="btn" data-dl="csv">Download CSV</button><button type="button" class="btn primary" data-dl="xlsx">Download Excel</button></div></div>
+    ${R.errors.map((e) => `<div class="alert error">${esc(e)}</div>`).join("")}
+    ${R.notes.map((n) => `<div class="alert ${n.kind === "caution" ? "caution" : "info"}">${esc(n.text)}</div>`).join("")}
+    ${chart}${kpis}
+    <div class="tbar">${multi ? `<span class="viewing">${esc(viewing)}</span>${i >= 0 ? `<button type="button" class="btn small" data-all>Show all ${noun}s</button>` : ""}` : ""}
+      <input type="search" placeholder="Filter rows" value="${esc(R.filter)}" aria-label="Filter rows" data-filter>
+      <span class="count" id="${key}Count"></span></div>
+    <div class="tablewrap" id="${key}Table"></div></div>`;
+  renderTable(key);
+}
+
+function cmp(a, b) {
+  const an = typeof a === "number";
+  const bn = typeof b === "number";
+  if (an && bn) return a - b;
+  if (an) return -1;
+  if (bn) return 1;
+  return String(a ?? "").localeCompare(String(b ?? ""));
+}
+
+function renderTable(key) {
+  const R = state.results[key];
+  const v = currentView(R);
+  let rows = v.rows;
+  const f = R.filter.trim().toLowerCase();
+  if (f) rows = rows.filter((r) => r.some((c) => c != null && c !== "" && String(c).toLowerCase().includes(f)));
+  if (R.sort && R.sort.col < v.columns.length) {
+    const { col, dir } = R.sort;
+    rows = rows.slice().sort((a, b) => cmp(a[col], b[col]) * dir);
+  }
+  const shown = rows.slice(0, 500);
+  $(`#${key}Count`).textContent = rows.length > shown.length
+    ? `Showing ${nf(shown.length)} of ${nf(rows.length)} rows. The download has all of them.`
+    : `${nf(rows.length)} rows`;
+  if (!rows.length) { $(`#${key}Table`).innerHTML = `<p class="empty">No rows match.</p>`; return; }
+  const cell = (c, val) => {
+    const cls = [];
+    if (c.num) cls.push("n");
+    if (c.delta && typeof val === "number" && val !== 0) cls.push((c.invert ? val < 0 : val > 0) ? "pos" : "neg");
+    const text = c.delta && typeof val === "number" && val > 0 ? "+" + fmtCell(val) : fmtCell(val);
+    return `<td${cls.length ? ` class="${cls.join(" ")}"` : ""} title="${esc(val)}">${esc(text)}</td>`;
+  };
+  $(`#${key}Table`).innerHTML = `<table><thead><tr>${v.columns.map((c, ci) => `<th scope="col" data-col="${ci}"${c.num ? ' class="n"' : ""}${R.sort && R.sort.col === ci ? ` aria-sort="${R.sort.dir > 0 ? "ascending" : "descending"}"` : ""}>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${shown.map((r) => `<tr>${v.columns.map((c, ci) => cell(c, r[ci])).join("")}</tr>`).join("")}</tbody></table>`;
+}
+
+/* downloads */
+function csvCell(v) {
+  if (v == null) return "";
+  let s = String(v);
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s; // stop spreadsheet formula injection
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function save(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+function download(R, kind) {
+  const labels = (cols) => cols.map((c) => c.label);
+  if (kind === "csv") {
+    const text = "\uFEFF" + [labels(R.overview.columns), ...R.overview.rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
+    save(new Blob([text], { type: "text/csv;charset=utf-8" }), R.name + ".csv");
+    return;
+  }
+  if (!window.XLSX) { alert("The Excel library didn't load. Use Download CSV instead."); return; }
+  const wb = XLSX.utils.book_new();
+  for (const s of R.sheets) {
+    const ws = XLSX.utils.aoa_to_sheet([labels(s.columns), ...s.rows]);
+    ws["!cols"] = s.columns.map((c) => ({ wch: c.num ? Math.max(10, Math.min(28, c.label.length + 2)) : Math.min(60, Math.max(14, c.label.length + 2)) }));
+    if (ws["!ref"]) ws["!autofilter"] = { ref: ws["!ref"] };
+    XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31));
+  }
+  XLSX.writeFile(wb, R.name + ".xlsx");
+}
+
+/* one set of listeners per results area */
+for (const key of ["urls", "gsc", "ga4"]) {
+  const box = $(`#${key}Out`);
+  box.addEventListener("click", (e) => {
+    const R = state.results[key];
+    if (!R) return;
+    const t = e.target.closest("[data-period],[data-metric],[data-all],[data-dl],th[data-col]");
+    if (!t) return;
+    if (t.dataset.period != null) {
+      const i = Number(t.dataset.period);
+      R.sel = R.sel === i ? -1 : i;
+      R.sort = null;
+      renderResults(key);
+    } else if (t.dataset.metric) {
+      R.metric = t.dataset.metric;
+      renderResults(key);
+    } else if (t.hasAttribute("data-all")) {
+      R.sel = -1;
+      R.sort = null;
+      renderResults(key);
+    } else if (t.dataset.dl) {
+      download(R, t.dataset.dl);
+    } else if (t.dataset.col != null) {
+      const col = Number(t.dataset.col);
+      const v = currentView(R);
+      R.sort = R.sort && R.sort.col === col ? { col, dir: -R.sort.dir } : { col, dir: v.columns[col].num ? -1 : 1 };
+      renderTable(key);
+    }
+  });
+  box.addEventListener("input", (e) => {
+    if (e.target.matches("[data-filter]")) { state.results[key].filter = e.target.value; renderTable(key); }
+  });
+}
+
+/* ================= URL stats ================= */
+const GA4_FULL = [
+  { label: "Sessions", get: (c) => c.sessions },
+  { label: "Active users", get: (c) => c.activeUsers },
+  { label: "New users", get: (c) => c.newUsers },
+  { label: "Engaged sessions", get: (c) => c.engaged },
+  { label: "Engagement rate (%)", get: (c) => (c.sessions ? +((c.engaged / c.sessions) * 100).toFixed(2) : 0) },
+  { label: "Avg engagement time per session (s)", get: (c) => (c.sessions ? +(c.engSec / c.sessions).toFixed(1) : 0) },
+  { label: "Views", get: (c) => c.views },
+  { label: "Key events", get: (c) => +c.keyEvents.toFixed(2) },
+];
+const GA4_SHORT = [GA4_FULL[0], GA4_FULL[3], GA4_FULL[4], GA4_FULL[6], GA4_FULL[7]];
+
 $("#urlsRun").addEventListener("click", async () => {
   const t = state.table;
-  if (!t) return fail("urls", "Upload a file or paste some URLs first.");
+  if (!t) return fail("urls", "Load some URLs first: upload a file, paste a list or read a sitemap.");
   let range;
   try { range = state.range.u(); } catch (e) { return fail("urls", e.message); }
-  const [startDate, endDate] = range;
   const urls = [...new Set(t.urls.filter(isUrl))];
-  if (!urls.length) return fail("urls", "No http(s) URLs in the list.");
-  if (urls.length > 5000) return fail("urls", `That's ${fmt(urls.length)} unique URLs. The limit is 5,000 per run, so split the file.`);
+  if (!urls.length) return fail("urls", "There are no http(s) URLs in the list.");
+  if (urls.length > MAX_RUN_URLS) return fail("urls", `That's ${nf(urls.length)} unique URLs. The limit is ${nf(MAX_RUN_URLS)} per run, so split the list.`);
   const wantGsc = $("#uGscOn").checked;
-  const ga4Id = $("#uGa4").value;
+  const ga4Choice = $("#uGa4").value;
   const wantIdx = $("#uIdxOn").checked;
-  if (!wantGsc && !ga4Id && !wantIdx) return fail("urls", "Turn on at least one source.");
+  if (!wantGsc && !ga4Choice && !wantIdx) return fail("urls", "Turn on at least one source.");
 
-  busy("urls", true, `Fetching stats for ${fmt(urls.length)} URLs…`);
+  const choice = await askBreakdown(range, "u");
+  if (!choice) return;
+  const { mode, periods } = choice;
+  const P = periods.length;
+  const multi = P > 1;
+  const tag = (i) => (multi ? `${periods[i].label}: ` : "");
+
+  busy("urls", true, "Starting…");
+  progress("urls", 0);
   $("#urlsOut").innerHTML = "";
   const errors = [];
-  const warnings = [];
-  let gsc = null;
-  let ga4 = null;
+  const notes = [];
+  const kOf = new Map(urls.map((u, k) => [u, k]));
+
+  /* GA4: one call per property and period. "Auto" sends each URL to the property whose website matches its host. */
+  const ga4Props = (state.props && state.props.ga4.properties) || [];
+  const ga4Name = (id) => { const p = ga4Props.find((x) => x.propertyId === id); return p ? `${p.displayName} (${id})` : id; };
+  const groups = new Map();
+  const urlPid = new Map();
+  const noGa4 = new Set();
+  if (ga4Choice === "auto") {
+    if (!ga4Props.some((p) => Array.isArray(p.hosts))) notes.push({ kind: "caution", text: "GA4 website details were still loading, so GA4 couldn't be matched. Run the report again in a few seconds." });
+    const byHost = new Map();
+    for (const p of ga4Props) for (const h of p.hosts || []) if (!byHost.has(h)) byHost.set(h, p.propertyId);
+    for (const u of urls) {
+      const pid = byHost.get(hostKey(u));
+      if (!pid) { noGa4.add(hostKey(u)); continue; }
+      if (!groups.has(pid)) groups.set(pid, []);
+      groups.get(pid).push(u);
+    }
+  } else if (ga4Choice) {
+    groups.set(ga4Choice, urls);
+  }
+  for (const [pid, list] of groups) list.forEach((u) => urlPid.set(u, pid));
+
+  const gscRes = Array(P).fill(null);
+  const ga4Res = Array.from({ length: P }, () => new Map());
+  const ga4Fail = Array.from({ length: P }, () => new Set());
+  const ga4Warn = new Set();
+  const tasks = [];
+  periods.forEach((p, i) => {
+    if (wantGsc || (wantIdx && i === P - 1)) {
+      tasks.push(async () => {
+        try {
+          gscRes[i] = await api("/api/urls", { source: "gsc", urls, siteUrl: $("#uGsc").value || "auto", startDate: p.startDate, endDate: p.endDate, country: $("#uCountry").value.trim() || undefined });
+        } catch (e) {
+          if (!e.signedOut) errors.push(`Search Console, ${tag(i)}${e.message}`);
+        }
+      });
+    }
+    for (const [pid, list] of groups) {
+      tasks.push(async () => {
+        try {
+          const r = await api("/api/urls", { source: "ga4", urls: list, propertyId: pid, startDate: p.startDate, endDate: p.endDate, mode: $("#uGa4Mode").value, organicOnly: $("#uOrganic").checked });
+          r.rows.forEach((row, k) => ga4Res[i].set(list[k], row));
+          (r.warnings || []).forEach((w) => ga4Warn.add(w));
+        } catch (e) {
+          ga4Fail[i].add(pid);
+          if (!e.signedOut) errors.push(`GA4 ${ga4Name(pid)}, ${tag(i)}${e.message}`);
+        }
+      });
+    }
+  });
+
+  const idxShare = wantIdx ? 0.25 : 0;
+  await runTasks(tasks, 3, (d, n) => {
+    progress("urls", (d / n) * (1 - idxShare));
+    setStatus("urls", `Running query ${nf(d)} of ${nf(n)}…`);
+  });
+  if ($("#app").hidden) return; // signed out mid-run
+
+  /* index status: each URL against its own property, 50 per call, up to 2,000 per run */
+  const lastGsc = gscRes[P - 1] || gscRes.slice().reverse().find(Boolean) || null;
   const idx = new Map();
-
-  const ga4Job = ga4Id
-    ? api("/api/urls", { source: "ga4", urls, propertyId: ga4Id, startDate, endDate, mode: $("#uGa4Mode").value, organicOnly: $("#uOrganic").checked })
-        .then((r) => { ga4 = r; })
-        .catch((e) => { errors.push(`GA4: ${e.message}`); })
-    : null;
-
-  if (wantGsc || wantIdx) {
-    try {
-      gsc = await api("/api/urls", { source: "gsc", urls, siteUrl: $("#uGsc").value || "auto", startDate, endDate, country: $("#uCountry").value.trim() || undefined });
-    } catch (e) {
-      errors.push(`Search Console: ${e.message}`);
-    }
-  }
-
-  if (wantIdx && gsc) {
-    const list = urls.slice(0, 2000);
-    for (let i = 0; i < list.length; i += 50) {
-      setStatus("urls", `Checking index status: ${fmt(i)} of ${fmt(list.length)}…`);
+  if (wantIdx && lastGsc) {
+    const byProp = new Map();
+    lastGsc.rows.forEach((r, k) => {
+      if (!r || r[0] < 0) return;
+      const s = lastGsc.properties[r[0]].siteUrl;
+      if (!byProp.has(s)) byProp.set(s, []);
+      byProp.get(s).push(urls[k]);
+    });
+    const jobs = [];
+    for (const [siteUrl, list] of byProp) for (let j = 0; j < list.length; j += 50) jobs.push({ siteUrl, urls: list.slice(j, j + 50) });
+    const todo = Math.min(2000, jobs.reduce((n, j) => n + j.urls.length, 0));
+    let done = 0;
+    for (const job of jobs) {
+      if (done >= todo) { notes.push({ kind: "caution", text: "Index status covers the first 2,000 URLs. Google allows 2,000 inspections per property per day." }); break; }
+      setStatus("urls", `Checking index status: ${nf(done)} of ${nf(todo)}…`);
+      progress("urls", 1 - idxShare + (done / todo) * idxShare);
+      const batch = job.urls.slice(0, todo - done);
       try {
-        const r = await api("/api/urls", { source: "index", urls: list.slice(i, i + 50), siteUrl: gsc.siteUrl });
-        r.results.forEach((x) => idx.set(x.url, x));
-        if (r.rateLimited) { warnings.push("Index status stopped early: Google's URL Inspection rate limit was reached. Run the rest later."); break; }
+        const r = await api("/api/urls", { source: "index", siteUrl: job.siteUrl, urls: batch });
+        r.rows.forEach((row, k) => { if (row) idx.set(batch[k], row); });
+        if (r.rateLimited) { notes.push({ kind: "caution", text: "Index status stopped early: Google's URL Inspection rate limit was reached. Run the rest later." }); break; }
       } catch (e) {
-        errors.push(`Index status: ${e.message}`);
-        break;
+        if (e.signedOut) return;
+        errors.push(`Index status (${job.siteUrl}): ${e.message}`);
       }
+      done += batch.length;
     }
-    if (urls.length > 2000) warnings.push("Index status covers the first 2,000 URLs (Google allows 2,000 inspections per property per day).");
   }
 
-  if (ga4Job) { setStatus("urls", "Waiting for GA4…"); await ga4Job; }
+  /* ---- cell readers ---- */
+  const gscCell = (i, url) => {
+    const res = gscRes[i];
+    const k = kOf.get(url);
+    if (!res || k == null) return null;
+    const r = res.rows[k];
+    if (!r || r[0] < 0 || r[1] == null) return null;
+    return { clicks: r[1], impressions: r[2], ctr: r[3], position: r[4] };
+  };
+  const gscProp = (url) => {
+    const k = kOf.get(url);
+    if (!lastGsc || k == null) return "";
+    const r = lastGsc.rows[k];
+    if (!r) return "";
+    if (r[0] < 0) return lastGsc.forced ? `Not in ${lastGsc.forced}` : "No Search Console access";
+    return lastGsc.properties[r[0]].siteUrl + (r[1] == null ? " (not checked: time limit)" : "");
+  };
+  const ga4Cell = (i, url) => {
+    const pid = urlPid.get(url);
+    if (!pid || ga4Fail[i].has(pid)) return null;
+    const row = ga4Res[i].get(url);
+    if (!row) return { sessions: 0, activeUsers: 0, newUsers: 0, engaged: 0, views: 0, engSec: 0, keyEvents: 0 };
+    const [sessions, activeUsers, newUsers, engaged, views, engSec, keyEvents] = row;
+    return { sessions, activeUsers, newUsers, engaged, views, engSec, keyEvents };
+  };
 
-  const gscMap = new Map(((gsc && gsc.results) || []).map((r) => [r.url, r]));
-  const ga4Map = new Map(((ga4 && ga4.results) || []).map((r) => [r.url, r]));
-  const showGsc = wantGsc && gsc;
+  const showGsc = wantGsc && gscRes.some(Boolean);
+  const showGa4 = !!ga4Choice;
   const showIdx = wantIdx && idx.size > 0;
-  const blank = (n) => Array(n).fill("");
+  const L = (p, label) => (multi ? `${p.label}: ${label}` : label);
+  const ga4Fields = multi ? GA4_SHORT : GA4_FULL;
 
-  const columns = [...t.header];
-  if (showGsc) columns.push("GSC Clicks", "GSC Impressions", "GSC CTR (%)", "GSC Avg Position");
-  if (ga4) columns.push("GA4 Sessions", "GA4 Active users", "GA4 New users", "GA4 Engaged sessions", "GA4 Engagement rate (%)", "GA4 Avg engagement time per session (s)", "GA4 Views", "GA4 Key events");
-  if (showIdx) columns.push("Indexed", "Index coverage", "Last crawl");
+  /* ---- overview: one row per uploaded row, periods as column groups ---- */
+  const cols = t.header.map((h) => ({ label: h }));
+  if (showGsc) {
+    cols.push({ label: "GSC property" });
+    periods.forEach((p) => cols.push({ label: L(p, "Clicks"), num: true }, { label: L(p, "Impressions"), num: true }, { label: L(p, "CTR (%)"), num: true }, { label: L(p, "Avg position"), num: true }));
+    if (multi) cols.push({ label: "Clicks change", num: true, delta: true }, { label: "Impressions change", num: true, delta: true });
+  }
+  if (showGa4) {
+    cols.push({ label: "GA4 property" });
+    periods.forEach((p) => ga4Fields.forEach((f) => cols.push({ label: L(p, f.label), num: true })));
+    if (multi) cols.push({ label: "Sessions change", num: true, delta: true });
+  }
+  if (showIdx) cols.push({ label: "Indexed" }, { label: "Index coverage" }, { label: "Last crawl" });
 
   const rows = t.rows.map((r) => {
     const url = String(r[t.col] || "").trim();
     const line = r.slice();
     if (showGsc) {
-      const m = gscMap.get(url);
-      line.push(...(m && m.found ? [m.clicks, m.impressions, m.ctr, m.position] : blank(4)));
+      line.push(gscProp(url));
+      const cells = periods.map((_, i) => gscCell(i, url));
+      cells.forEach((c) => line.push(...(c ? [c.clicks, c.impressions, c.ctr, c.position ?? ""] : ["", "", "", ""])));
+      if (multi) {
+        const a = cells[P - 2];
+        const b = cells[P - 1];
+        line.push(a && b ? b.clicks - a.clicks : "", a && b ? b.impressions - a.impressions : "");
+      }
     }
-    if (ga4) {
-      const m = ga4Map.get(url);
-      line.push(...(m && m.found ? [m.sessions, m.activeUsers, m.newUsers, m.engagedSessions, m.engagementRate, m.avgEngagementSec, m.views, m.keyEvents] : blank(8)));
+    if (showGa4) {
+      const pid = urlPid.get(url);
+      line.push(pid ? ga4Name(pid) : isUrl(url) && ga4Choice === "auto" ? "No GA4 property found for this site" : "");
+      const cells = periods.map((_, i) => ga4Cell(i, url));
+      cells.forEach((c) => line.push(...ga4Fields.map((f) => (c ? f.get(c) : ""))));
+      if (multi) {
+        const a = cells[P - 2];
+        const b = cells[P - 1];
+        line.push(a && b ? b.sessions - a.sessions : "");
+      }
     }
     if (showIdx) {
       const x = idx.get(url);
-      line.push(...(x && x.checked ? [x.indexed === true ? "Yes" : x.indexed === false ? "No" : "Unknown", x.coverageState || "", String(x.lastCrawlTime || "").slice(0, 10)] : blank(3)));
+      line.push(...(x ? [x[0] === 1 ? "Yes" : x[0] === 0 ? "No" : "Unknown", x[1] || "", String(x[2] || "").slice(0, 10)] : ["", "", ""]));
     }
     return line;
   });
 
-  if (gsc) {
-    if (gsc.siteReason && gsc.siteReason !== "requested") warnings.push(`Search Console property used: ${gsc.siteUrl} (${gsc.siteReason}).`);
-    if (gsc.partial) warnings.push("Search Console ran out of time before every URL was checked. Split the list into smaller files.");
-    (gsc.errors || []).forEach((e) => errors.push(`Search Console: ${e}`));
+  /* ---- drill-down: one period, one row per URL, change from the previous period ---- */
+  const periodView = multi ? (i) => {
+    const columns = [{ label: t.header[t.col] }];
+    if (showGsc) {
+      columns.push({ label: "Clicks", num: true });
+      if (i > 0) columns.push({ label: "Clicks change", num: true, delta: true });
+      columns.push({ label: "Impressions", num: true });
+      if (i > 0) columns.push({ label: "Impressions change", num: true, delta: true });
+      columns.push({ label: "CTR (%)", num: true }, { label: "Avg position", num: true });
+      if (i > 0) columns.push({ label: "Position change", num: true, delta: true, invert: true });
+    }
+    if (showGa4) {
+      columns.push({ label: "Sessions", num: true });
+      if (i > 0) columns.push({ label: "Sessions change", num: true, delta: true });
+      columns.push({ label: "Engagement rate (%)", num: true }, { label: "Key events", num: true });
+    }
+    const out = urls.map((url) => {
+      const line = [url];
+      if (showGsc) {
+        const c = gscCell(i, url);
+        const pc = i > 0 ? gscCell(i - 1, url) : null;
+        line.push(c ? c.clicks : "");
+        if (i > 0) line.push(c && pc ? c.clicks - pc.clicks : "");
+        line.push(c ? c.impressions : "");
+        if (i > 0) line.push(c && pc ? c.impressions - pc.impressions : "");
+        line.push(c ? c.ctr : "", c && c.position != null ? c.position : "");
+        if (i > 0) line.push(c && pc && c.position != null && pc.position != null ? +(c.position - pc.position).toFixed(1) : "");
+      }
+      if (showGa4) {
+        const c = ga4Cell(i, url);
+        const pc = i > 0 ? ga4Cell(i - 1, url) : null;
+        line.push(c ? c.sessions : "");
+        if (i > 0) line.push(c && pc ? c.sessions - pc.sessions : "");
+        line.push(c ? GA4_FULL[4].get(c) : "", c ? GA4_FULL[7].get(c) : "");
+      }
+      return line;
+    });
+    return { columns, rows: out };
+  } : null;
+
+  /* ---- totals per period ---- */
+  const metrics = [];
+  if (showGsc) {
+    metrics.push(...gscMetricSet(periods.map((_, i) => {
+      const s = { c: 0, im: 0, pw: 0 };
+      for (const u of urls) {
+        const x = gscCell(i, u);
+        if (x) { s.c += x.clicks; s.im += x.impressions; if (x.position != null) s.pw += x.position * x.impressions; }
+      }
+      return s;
+    })));
   }
-  if (ga4) (ga4.warnings || []).forEach((w) => warnings.push(`GA4: ${w}`));
-  warnings.push("Blank metric cells mean no data was recorded for that URL in the date range.");
+  if (showGa4 && groups.size) {
+    metrics.push(...ga4MetricSet(periods.map((_, i) => {
+      const s = { sessions: 0, engaged: 0, keyEvents: 0 };
+      for (const u of urls) {
+        const x = ga4Cell(i, u);
+        if (x) { s.sessions += x.sessions; s.engaged += x.engaged; s.keyEvents += x.keyEvents; }
+      }
+      return s;
+    })));
+  }
 
-  const summary = [
-    showGsc && `Search Console: ${fmt(gsc.matched)} of ${fmt(gsc.total)} URLs have data`,
-    ga4 && `GA4: ${fmt(ga4.matched)} of ${fmt(ga4.total)} matched (${ga4.mode === "landingPage" ? "landing page" : "page views"}${ga4.organicOnly ? ", organic only" : ""})`,
-    `${startDate} → ${endDate}`,
-  ].filter(Boolean).join(" · ");
+  /* ---- Excel: by URL, long format, totals ---- */
+  const sheets = [{ name: "By URL", columns: cols, rows }];
+  if (multi) {
+    if (P * t.rows.length <= 150000) {
+      const lc = [...t.header.map((h) => ({ label: h })), { label: "Period" }, { label: "Start date" }, { label: "End date" }];
+      if (showGsc) lc.push({ label: "GSC property" }, { label: "Clicks", num: true }, { label: "Impressions", num: true }, { label: "CTR (%)", num: true }, { label: "Avg position", num: true });
+      if (showGa4) lc.push({ label: "GA4 property" }, ...GA4_FULL.map((f) => ({ label: f.label, num: true })));
+      const lr = [];
+      periods.forEach((p, i) => t.rows.forEach((r) => {
+        const url = String(r[t.col] || "").trim();
+        const line = [...r, p.label, p.startDate, p.endDate];
+        if (showGsc) { const c = gscCell(i, url); line.push(gscProp(url), ...(c ? [c.clicks, c.impressions, c.ctr, c.position ?? ""] : ["", "", "", ""])); }
+        if (showGa4) { const c = ga4Cell(i, url); const pid = urlPid.get(url); line.push(pid ? ga4Name(pid) : "", ...GA4_FULL.map((f) => (c ? f.get(c) : ""))); }
+        lr.push(line);
+      }));
+      sheets.push({ name: "Long format", columns: lc, rows: lr });
+    } else {
+      notes.push({ kind: "caution", text: "The Excel file skips the long-format sheet: it would be too many rows. The By URL sheet has everything." });
+    }
+  }
+  if (metrics.length) sheets.push(totalsSheet(periods, metrics));
 
-  showResult("urls", { columns, rows, errors, warnings, summary, name: `url-stats_${startDate}_${endDate}` });
+  /* ---- notes ---- */
+  if (lastGsc) {
+    if (lastGsc.properties.length) notes.push({ kind: "info", text: `Search Console properties used: ${lastGsc.properties.map((p) => `${p.siteUrl} (${nf(p.urls)} URLs)`).join(", ")}.` });
+    if (lastGsc.noAccess.length) notes.push({ kind: "caution", text: `${lastGsc.forced ? `Not covered by ${lastGsc.forced}` : "Your account has no Search Console property for"}: ${lastGsc.noAccess.join(", ")}.` });
+  }
+  if (gscRes.some((r) => r && r.partial)) notes.push({ kind: "caution", text: "Search Console ran out of time before every URL was checked in at least one period. Split the list into smaller files." });
+  const gscErrs = new Set();
+  gscRes.forEach((r) => r && (r.errors || []).forEach((e) => gscErrs.add(e)));
+  gscErrs.forEach((e) => errors.push(`Search Console: ${e}`));
+  if (noGa4.size) notes.push({ kind: "caution", text: `No GA4 property found (by website) for: ${[...noGa4].join(", ")}.` });
+  ga4Warn.forEach((w) => notes.push({ kind: "caution", text: `GA4: ${w}` }));
+  if (showGsc) notes.push({ kind: "info", text: "In the Search Console columns, 0 means the property recorded no impressions for that URL in that period. Blank means it wasn't checked." });
+  if (showGa4 && groups.size) notes.push({ kind: "info", text: "In the GA4 columns, 0 means no sessions were recorded for that URL in that period." });
+
+  showResults("urls", {
+    mode, periods, metrics, errors, notes, sheets,
+    overview: { columns: cols, rows },
+    periodView,
+    name: `url-stats_${mode}_${periods[0].startDate}_${periods[P - 1].endDate}`,
+    summary: `${nf(urls.length)} URLs, ${spanLabel(D(range[0]), D(range[1]))}${multi ? `, ${P} ${NOUN[mode]}s` : ""}.`,
+  });
   busy("urls", false, "Done.");
 });
 
-/* ---------------- boot ---------------- */
+/* ================= Search Console export ================= */
+const GSC_LABELS = { query: "Query", page: "Page", country: "Country", device: "Device", date: "Date", searchAppearance: "Search appearance", clicks: "Clicks", impressions: "Impressions", "ctr (%)": "CTR (%)", position: "Avg position" };
+
+$("#gscRun").addEventListener("click", async () => {
+  const siteUrl = $("#gscSite").value;
+  if (!siteUrl) return fail("gsc", "Choose a property.");
+  let range;
+  try { range = state.range.gsc(); } catch (e) { return fail("gsc", e.message); }
+  const dimensions = $$('input[name="gscDim"]:checked').map((i) => i.value);
+  const filters = [
+    { dimension: "page", operator: $("#gscPageOp").value, expression: $("#gscPage").value },
+    { dimension: "query", operator: $("#gscQueryOp").value, expression: $("#gscQuery").value },
+    { dimension: "country", operator: "equals", expression: $("#gscCountry").value },
+    { dimension: "device", operator: "equals", expression: $("#gscDevice").value },
+  ].filter((f) => f.expression.trim());
+  const maxPer = Math.max(1, Number($("#gscMax").value) || 100000);
+
+  const choice = await askBreakdown(range, "gsc");
+  if (!choice) return;
+  const { mode, periods } = choice;
+  const P = periods.length;
+  const multi = P > 1;
+
+  busy("gsc", true, "Starting…");
+  progress("gsc", 0);
+  $("#gscOut").innerHTML = "";
+  const per = periods.map(() => []);
+  const errors = [];
+  const notes = [];
+  let rawCols = null;
+
+  for (let i = 0; i < P; i++) {
+    const p = periods[i];
+    let startRow = 0;
+    try {
+      for (;;) {
+        const page = await api("/api/gsc", { siteUrl, startDate: p.startDate, endDate: p.endDate, dimensions, searchType: $("#gscType").value, dataState: $("#gscState").value, filters, startRow, rowLimit: PAGE });
+        rawCols = page.columns;
+        for (const r of page.rows) per[i].push(r);
+        setStatus("gsc", `${multi ? `${p.label}: ` : ""}${nf(per[i].length)} rows…`);
+        if (page.nextStartRow == null || per[i].length >= maxPer) break;
+        startRow = page.nextStartRow;
+      }
+    } catch (e) {
+      if (e.signedOut) return;
+      errors.push(`${multi ? `${p.label}: ` : ""}${e.message}`);
+    }
+    if (per[i].length > maxPer) { per[i].length = maxPer; notes.push({ kind: "caution", text: `${multi ? `${p.label}: ` : ""}stopped at your limit of ${nf(maxPer)} rows.` }); }
+    progress("gsc", (i + 1) / P);
+  }
+  if (!rawCols) return fail("gsc", errors[0] || "No data came back.");
+
+  const nDims = rawCols.length - 4;
+  const baseCols = rawCols.map((c, i) => ({ label: GSC_LABELS[c] || c, num: i >= nDims }));
+  const periodCols = [{ label: "Period" }, { label: "Start date" }, { label: "End date" }];
+  const overview = multi
+    ? { columns: [...periodCols, ...baseCols], rows: per.flatMap((rows, i) => rows.map((r) => [periods[i].label, periods[i].startDate, periods[i].endDate, ...r])) }
+    : { columns: baseCols, rows: per[0] };
+  const metrics = gscMetricSet(per.map((rows) => {
+    const s = { c: 0, im: 0, pw: 0 };
+    for (const r of rows) { s.c += r[nDims]; s.im += r[nDims + 1]; s.pw += r[nDims + 3] * r[nDims + 1]; }
+    return s;
+  }));
+  if (dimensions.includes("query")) notes.push({ kind: "info", text: "Exports with the query dimension leave out anonymized queries, so these totals are lower than the Search Console charts." });
+
+  showResults("gsc", {
+    mode, periods, metrics, errors, notes, overview,
+    periodView: multi ? (i) => ({ columns: baseCols, rows: per[i] }) : null,
+    sheets: [{ name: "Data", ...overview }, totalsSheet(periods, metrics)],
+    name: `gsc_${slug(siteUrl)}_${mode}_${periods[0].startDate}_${periods[P - 1].endDate}`,
+    summary: `${siteUrl}, ${spanLabel(D(range[0]), D(range[1]))}${multi ? `, ${P} ${NOUN[mode]}s` : ""}.`,
+  });
+  busy("gsc", false, "Done.");
+});
+
+/* ================= GA4 export ================= */
+const GA4_NAMES = {
+  landingPage: "Landing page", pagePath: "Page path", pageTitle: "Page title", sessionDefaultChannelGroup: "Channel",
+  sessionSource: "Source", sessionMedium: "Medium", country: "Country", deviceCategory: "Device", date: "Date",
+  sessions: "Sessions", activeUsers: "Active users", newUsers: "New users", engagedSessions: "Engaged sessions",
+  engagementRate: "Engagement rate", averageSessionDuration: "Avg session duration (s)", screenPageViews: "Views",
+  userEngagementDuration: "Engagement time (s)", eventCount: "Event count", keyEvents: "Key events", bounceRate: "Bounce rate",
+};
+function prettyGa4(c) {
+  const pct = / \(%\)$/.test(c);
+  const base = c.replace(/ \(%\)$/, "");
+  const name = GA4_NAMES[base] || base.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, (x) => x.toUpperCase()).replace(/ ([A-Z])/g, (x) => x.toLowerCase());
+  return pct ? `${name} (%)` : name;
+}
+const GA4_TOTALS = [["sessions", "Sessions", "var(--m-sess)"], ["screenPageViews", "Views", "var(--m-views)"], ["keyEvents", "Key events", "var(--m-key)"], ["engagedSessions", "Engaged sessions", "var(--m-ctr)"], ["newUsers", "New users", "var(--m-impr)"], ["eventCount", "Event count", "var(--m-clicks)"]];
+
+$("#ga4Run").addEventListener("click", async () => {
+  const propertyId = $("#ga4Prop").value;
+  if (!propertyId) return fail("ga4", "Choose a property.");
+  let range;
+  try { range = state.range.ga4(); } catch (e) { return fail("ga4", e.message); }
+  const preset = $("#ga4Preset").value;
+  const maxPer = Math.max(1, Number($("#ga4Max").value) || 100000);
+  const base = {
+    propertyId, preset,
+    dimensions: $("#ga4Dims").value, metrics: $("#ga4Mets").value,
+    organicOnly: $("#ga4Organic").checked, pathContains: $("#ga4Path").value.trim(),
+  };
+
+  const choice = await askBreakdown(range, "ga4");
+  if (!choice) return;
+  const { mode, periods } = choice;
+  const P = periods.length;
+  const multi = P > 1;
+
+  busy("ga4", true, "Starting…");
+  progress("ga4", 0);
+  $("#ga4Out").innerHTML = "";
+  const per = periods.map(() => []);
+  const errors = [];
+  const notes = [];
+  const warn = new Set();
+  let rawCols = null;
+  let quota = null;
+
+  for (let i = 0; i < P; i++) {
+    const p = periods[i];
+    let offset = 0;
+    try {
+      for (;;) {
+        const page = await api("/api/ga4", { ...base, startDate: p.startDate, endDate: p.endDate, offset, limit: PAGE });
+        rawCols = page.columns;
+        quota = page.quota || quota;
+        for (const r of page.rows) per[i].push(r);
+        (page.warnings || []).forEach((w) => warn.add(w));
+        setStatus("ga4", `${multi ? `${p.label}: ` : ""}${nf(per[i].length)} of ${nf(page.rowCount)} rows…`);
+        if (page.nextOffset == null || per[i].length >= maxPer) break;
+        offset = page.nextOffset;
+      }
+    } catch (e) {
+      if (e.signedOut) return;
+      errors.push(`${multi ? `${p.label}: ` : ""}${e.message}`);
+    }
+    if (per[i].length > maxPer) { per[i].length = maxPer; notes.push({ kind: "caution", text: `${multi ? `${p.label}: ` : ""}stopped at your limit of ${nf(maxPer)} rows.` }); }
+    progress("ga4", (i + 1) / P);
+  }
+  if (!rawCols) return fail("ga4", errors[0] || "No data came back.");
+
+  const sample = per.flat().slice(0, 200);
+  const baseCols = rawCols.map((c, i) => ({ label: prettyGa4(c), num: sample.some((r) => typeof r[i] === "number") }));
+  const periodCols = [{ label: "Period" }, { label: "Start date" }, { label: "End date" }];
+  const overview = multi
+    ? { columns: [...periodCols, ...baseCols], rows: per.flatMap((rows, i) => rows.map((r) => [periods[i].label, periods[i].startDate, periods[i].endDate, ...r])) }
+    : { columns: baseCols, rows: per[0] };
+
+  const metrics = GA4_TOTALS.filter(([n]) => rawCols.includes(n)).slice(0, 4).map(([n, label, color]) => {
+    const ci = rawCols.indexOf(n);
+    const values = per.map((rows) => rows.reduce((s, r) => s + (Number(r[ci]) || 0), 0));
+    return { id: n, label, color, fmt: "int", better: "up", values, all: values.reduce((a, b) => a + b, 0) };
+  });
+  const si = rawCols.indexOf("sessions");
+  const ei = rawCols.indexOf("engagedSessions");
+  if (si >= 0 && ei >= 0) {
+    const S2 = per.map((rows) => rows.reduce((s, r) => s + (Number(r[si]) || 0), 0));
+    const E = per.map((rows) => rows.reduce((s, r) => s + (Number(r[ei]) || 0), 0));
+    const sumS = S2.reduce((a, b) => a + b, 0);
+    const sumE = E.reduce((a, b) => a + b, 0);
+    metrics.push({ id: "eng", label: "Engagement rate", color: "var(--m-views)", fmt: "pct", better: "up", values: S2.map((s, k) => (s ? (E[k] / s) * 100 : null)), all: sumS ? (sumE / sumS) * 100 : null });
+  }
+  warn.forEach((w) => notes.push({ kind: "caution", text: w }));
+  if (quota && quota.tokensPerDayRemaining != null) notes.push({ kind: "info", text: `${nf(quota.tokensPerDayRemaining)} GA4 quota tokens left today for this property.` });
+
+  showResults("ga4", {
+    mode, periods, metrics, errors, notes, overview,
+    periodView: multi ? (i) => ({ columns: baseCols, rows: per[i] }) : null,
+    sheets: [{ name: "Data", ...overview }, ...(metrics.length ? [totalsSheet(periods, metrics)] : [])],
+    name: `ga4_${propertyId}_${preset}_${mode}_${periods[0].startDate}_${periods[P - 1].endDate}`,
+    summary: `Property ${propertyId}, ${spanLabel(D(range[0]), D(range[1]))}${multi ? `, ${P} ${NOUN[mode]}s` : ""}${base.organicOnly ? ", Organic Search only" : ""}.`,
+  });
+  busy("ga4", false, "Done.");
+});
+
+/* ================= boot ================= */
 (async function boot() {
   const params = new URLSearchParams(location.search);
   let me = { signedIn: false };

@@ -5,7 +5,8 @@
     "api/urls.js": { "maxDuration": 60 },
     "api/gsc.js": { "maxDuration": 60 },
     "api/ga4.js": { "maxDuration": 60 },
-    "api/properties.js": { "maxDuration": 60 }
+    "api/properties.js": { "maxDuration": 60 },
+    "api/sitemaps.js": { "maxDuration": 60 }
   },
   "headers": [
     {
