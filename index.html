@@ -845,6 +845,7 @@ function setTable(t, label) {
     return;
   }
   state.table = t;
+  state.tableSource = label;
   const n = new Set(t.urls.filter(isUrl)).size;
   $("#uInfo").innerHTML = `Loaded <b>${nf(n)} unique URLs</b> from ${esc(label)}${t.rows.length !== n ? ` (${nf(t.rows.length)} rows)` : ""}. URL column: "${esc(t.header[t.col])}".`;
   setStatus("urls", n > MAX_RUN_URLS ? `That's more than ${nf(MAX_RUN_URLS)} URLs. Split the list to run it.` : "", n > MAX_RUN_URLS);
@@ -1044,7 +1045,7 @@ function renderResults(key) {
   const viewing = !multi ? "" : i < 0 ? `All ${noun}s` : `${R.periods[i].label}${i > 0 ? `, compared with ${R.periods[i - 1].label}` : ""}`;
   $(`#${key}Out`).innerHTML = `<div class="res">
     <div class="res-head"><div><h2>Results</h2><p class="res-sum">${esc(R.summary)}</p></div>
-      <div class="res-dl"><button type="button" class="btn" data-dl="csv">Download CSV</button><button type="button" class="btn primary" data-dl="xlsx">Download Excel</button></div></div>
+      <div class="res-dl">${R.summaryBook ? `<button type="button" class="btn" data-dl="summary">Download summary</button>` : ""}<button type="button" class="btn" data-dl="csv">Download CSV</button><button type="button" class="btn primary" data-dl="xlsx">Download Excel</button></div></div>
     ${R.errors.map((e) => `<div class="alert error">${esc(e)}</div>`).join("")}
     ${R.notes.map((n) => `<div class="alert ${n.kind === "caution" ? "caution" : "info"}">${esc(n.text)}</div>`).join("")}
     ${chart}${kpis}
@@ -1104,6 +1105,22 @@ function save(blob, name) {
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
+/** Write a sheet laid out cell by cell: title rows, merged two-row headers, number formats. */
+function specSheet(s) {
+  const ws = XLSX.utils.aoa_to_sheet(s.aoa);
+  if (s.merges && s.merges.length) ws["!merges"] = s.merges;
+  if (s.cols) ws["!cols"] = s.cols.map((wch) => ({ wch }));
+  for (const f of s.fmtRows || []) {
+    for (let r = f.from; r <= f.to; r++) {
+      f.cols.forEach((z, c) => {
+        if (!z) return;
+        const cell = ws[XLSX.utils.encode_cell({ r, c })];
+        if (cell && cell.t === "n") cell.z = z;
+      });
+    }
+  }
+  return ws;
+}
 function download(R, kind) {
   const labels = (cols) => cols.map((c) => c.label);
   if (kind === "csv") {
@@ -1112,6 +1129,18 @@ function download(R, kind) {
     return;
   }
   if (!window.XLSX) { alert("The Excel library didn't load. Use Download CSV instead."); return; }
+  if (kind === "summary") {
+    if (!R.summaryBook) return;
+    try {
+      const book = R.summaryBook();
+      const swb = XLSX.utils.book_new();
+      for (const s of book.sheets) XLSX.utils.book_append_sheet(swb, specSheet(s), s.name);
+      XLSX.writeFile(swb, book.fileName);
+    } catch (e) {
+      alert(`Couldn't build the summary: ${e.message}`);
+    }
+    return;
+  }
   const wb = XLSX.utils.book_new();
   for (const s of R.sheets) {
     const ws = XLSX.utils.aoa_to_sheet([labels(s.columns), ...s.rows]);
@@ -1154,6 +1183,286 @@ for (const key of ["urls", "gsc", "ga4"]) {
   box.addEventListener("input", (e) => {
     if (e.target.matches("[data-filter]")) { state.results[key].filter = e.target.value; renderTable(key); }
   });
+}
+
+/* ================= summary download: "Search Performance by Language" ================= */
+// Builds the weekly report from a URL stats run: a Summary sheet (one row per sitemap /
+// language: URLs in sitemap, indexed / unindexed, then Search Console + GA4 per period,
+// a TOTAL row and a top-languages table) and one sheet per language listing every URL,
+// with the sitemap the URLs came from on row 2.
+const DEFAULT_LANGUAGE = "English"; // used when a sitemap or URL carries no language code
+const LANG_CODES = new Set((
+  "af am ar az be bg bn bs ca cs cy da de el en es et eu fa fi fil fr ga gl gu he hi hr hu hy id is it " +
+  "ja ka kk km kn ko lo lt lv mk ml mn mr ms mt my nb ne nl no pa pl pt ro ru si sk sl sq sr sv sw ta te " +
+  "th tl tr uk ur uz vi zh zu").split(" "));
+const LANG_WORDS = new Set(["am", "be", "hi", "id", "is", "it", "my", "no"]); // codes that are also English words
+let langNames = null;
+
+function languageName(code) {
+  if (!code) return DEFAULT_LANGUAGE;
+  try {
+    langNames = langNames || new Intl.DisplayNames(["en"], { type: "language" });
+    return langNames.of(code) || code;
+  } catch {
+    return code;
+  }
+}
+
+/** "ja", "zh-cn", "pt_BR", "zh-hans" -> a language tag; "" if the text isn't one. */
+function langTag(text) {
+  const m = /^([a-z]{2,3})(?:[-_]([a-z]{2}|hans|hant))?$/i.exec(String(text || ""));
+  if (!m || !LANG_CODES.has(m[1].toLowerCase())) return "";
+  const lang = m[1].toLowerCase();
+  if (!m[2]) return lang;
+  const region = m[2].length === 2 ? m[2].toUpperCase() : m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
+  return `${lang}-${region}`;
+}
+
+/** Language in a sitemap address: a folder (/ja/sitemap.xml) or the file name (sitemap-ja.xml, sitemap_zh-cn.xml.gz). */
+function langFromSitemap(url) {
+  let path = String(url || "");
+  try { path = new URL(path).pathname; } catch { /* not a full URL */ }
+  const segs = path.split("/").filter(Boolean);
+  const file = (segs.pop() || "").toLowerCase().replace(/\.gz$/, "").replace(/\.xml$/, "");
+  for (const s of segs) { const tag = langTag(s); if (tag) return tag; }
+  const tok = file.split(/[-_.]+/).filter(Boolean);
+  for (let i = tok.length - 1; i >= 0; i--) {
+    const pair = i + 1 < tok.length ? langTag(`${tok[i]}-${tok[i + 1]}`) : "";
+    if (pair.includes("-")) return pair;
+    if (!LANG_CODES.has(tok[i])) continue;
+    if (LANG_WORDS.has(tok[i]) && i !== tok.length - 1) continue;
+    return tok[i];
+  }
+  return "";
+}
+
+/** Language from a URL's first folder: https://site.com/ja/report/... -> "ja". */
+function langFromUrl(url) {
+  try { return langTag(new URL(url).pathname.split("/")[1]); } catch { return ""; }
+}
+
+/** One group per sitemap (URLs read from sitemaps), otherwise one per language folder in the URL path. */
+function summaryGroups(t, urls) {
+  const smCol = t.header.findIndex((h) => /^sitemap$/i.test(String(h).trim()));
+  const valid = new Set(urls);
+  const groups = new Map();
+  for (const r of t.rows) {
+    const url = String(r[t.col] || "").trim();
+    if (!valid.has(url)) continue;
+    const sm = smCol >= 0 ? String(r[smCol] || "").trim() : "";
+    const key = sm ? `sm:${sm}` : `lang:${langFromUrl(url)}`;
+    if (!groups.has(key)) groups.set(key, { key, sitemap: sm, urls: new Set() });
+    groups.get(key).urls.add(url);
+  }
+  const list = [...groups.values()].map((g) => {
+    let code = g.sitemap ? langFromSitemap(g.sitemap) : g.key.slice(5);
+    if (!code && g.sitemap) {
+      // no code in the sitemap address: use the language folder most of its URLs share, if any
+      const tally = new Map();
+      for (const u of g.urls) { const c = langFromUrl(u); tally.set(c, (tally.get(c) || 0) + 1); }
+      const [top, n] = [...tally.entries()].sort((a, b) => b[1] - a[1])[0] || ["", 0];
+      if (top && n >= g.urls.size * 0.8) code = top;
+    }
+    return { sitemap: g.sitemap, urls: [...g.urls], code, language: languageName(code) };
+  });
+  // two sitemaps in the same language: tell them apart by file name
+  const count = new Map();
+  for (const g of list) count.set(g.language, (count.get(g.language) || 0) + 1);
+  for (const g of list) if (count.get(g.language) > 1 && g.sitemap) g.language += ` (${g.sitemap.split("/").pop()})`;
+  return list;
+}
+
+const longDate = (s) => { const d = D(s); return `${MON[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`; };
+
+/** Heading for one period: "Week 4  Nov 16, 2026 to Nov 22, 2026" (week N = Nth Monday-to-Sunday week ending in that month). */
+function periodHeading(p, mode) {
+  const s = D(p.startDate);
+  const span = `${longDate(p.startDate)} to ${longDate(p.endDate)}`;
+  const monday = addDays(s, -((s.getUTCDay() + 6) % 7));
+  const sunday = addDays(monday, 6);
+  const fullWeek = p.startDate === S(monday) && p.endDate === S(sunday);
+  if (mode === "week" || (mode === "total" && fullWeek)) {
+    const n = Math.ceil(sunday.getUTCDate() / 7);
+    return { head: `Week ${n}  ${span}`, title: `Week ${n} (${span})`, unit: "Week" };
+  }
+  if (mode === "month") {
+    const name = `${MON[s.getUTCMonth()]} ${s.getUTCFullYear()}`;
+    return { head: `${name}  ${span}`, title: `${name} (${span})`, unit: "Month" };
+  }
+  return { head: span, title: span, unit: "Period" };
+}
+
+const newAgg = () => ({ withData: 0, clicks: 0, impr: 0, posW: 0, ga4: false, sessions: 0, engaged: 0, views: 0, keyEvents: 0 });
+function addAgg(to, a) {
+  for (const k of ["withData", "clicks", "impr", "posW", "sessions", "engaged", "views", "keyEvents"]) to[k] += a[k];
+  to.ga4 = to.ga4 || a.ga4;
+  return to;
+}
+
+function buildSummaryBook(o) {
+  const { t, urls, periods, mode, gscCell, ga4Cell, showGa4 } = o;
+  const P = periods.length;
+  const last = P - 1;
+  const heads = periods.map((p) => periodHeading(p, mode));
+  const unit = heads[0].unit;
+  const noun = unit.toLowerCase();
+  const r1 = (v) => +v.toFixed(1);
+  const r2 = (v) => +v.toFixed(2);
+
+  const GSC_H = ["URLs with Data", "Clicks", "Impressions", "CTR (%)", "Avg Position"];
+  const GA4_H = showGa4 ? ["GA4 Sessions", "GA4 Engagement Rate (%)", "GA4 Views", "GA4 Key Events"] : [];
+  const GSC_Z = ["#,##0", "#,##0", "#,##0", "0.00", "0.0"];
+  const GA4_Z = showGa4 ? ["#,##0", "0.00", "#,##0", null] : [];
+  const perZ = [...GSC_Z, ...GA4_Z];
+
+  const aggOf = (list, i) => {
+    const a = newAgg();
+    for (const u of list) {
+      const g = gscCell(i, u);
+      if (g && g.impressions > 0) {
+        a.withData++;
+        a.clicks += g.clicks;
+        a.impr += g.impressions;
+        if (g.position != null) a.posW += g.position * g.impressions;
+      }
+      const x = showGa4 ? ga4Cell(i, u) : null;
+      if (x) {
+        a.ga4 = true;
+        a.sessions += x.sessions;
+        a.engaged += x.engaged;
+        a.views += x.views;
+        a.keyEvents += x.keyEvents;
+      }
+    }
+    return a;
+  };
+  const vals = (a) => [
+    a.withData, a.clicks, a.impr,
+    a.impr ? r2((a.clicks / a.impr) * 100) : null,
+    a.impr ? r1(a.posW / a.impr) : null,
+    ...(showGa4
+      ? a.ga4 ? [a.sessions, a.sessions ? r2((a.engaged / a.sessions) * 100) : 0, a.views, r2(a.keyEvents)] : [null, null, null, null]
+      : []),
+  ];
+  const hasData = (u) => periods.some((_, i) => { const g = gscCell(i, u); return !!(g && g.impressions > 0); });
+
+  // two header rows: fixed columns merged down, each period merged across its metrics
+  const headerRows = (fixed, metricLabels, r0, merges) => {
+    const per = metricLabels.length;
+    const h1 = fixed.slice();
+    const h2 = fixed.map(() => null);
+    fixed.forEach((_, c) => merges.push({ s: { r: r0, c }, e: { r: r0 + 1, c } }));
+    heads.forEach((h, i) => {
+      const c0 = fixed.length + i * per;
+      metricLabels.forEach((label, k) => { h1[c0 + k] = k ? null : h.head; h2[c0 + k] = label; });
+      if (per > 1) merges.push({ s: { r: r0, c: c0 }, e: { r: r0, c: c0 + per - 1 } });
+    });
+    return [h1, h2];
+  };
+
+  /* ---- Summary ---- */
+  const groups = summaryGroups(t, urls);
+  const site = [...new Set(urls.map(hostKey).filter(Boolean))].join(", ");
+  const span = `${longDate(periods[0].startDate)} to ${longDate(periods[last].endDate)}`;
+  const sm = { name: "Summary", aoa: [], merges: [], fmtRows: [] };
+  sm.aoa.push(["Search Performance by Language"]);
+  sm.aoa.push([`${site}   |   ${span}   |   Country: ${o.country || "all"}`]);
+  sm.aoa.push([]);
+  sm.aoa.push([`Language Performance by ${unit}`]);
+  sm.aoa.push(...headerRows(["Language", "URLs in Sitemap", "Indexed URLs", "Unindexed URLs"], [...GSC_H, ...GA4_H], sm.aoa.length, sm.merges));
+
+  const first = sm.aoa.length;
+  const total = { n: 0, idx: 0, per: periods.map(() => newAgg()) };
+  const stats = groups.map((g) => {
+    const indexed = g.urls.filter(hasData).length;
+    const per = periods.map((_, i) => aggOf(g.urls, i));
+    total.n += g.urls.length;
+    total.idx += indexed;
+    per.forEach((a, i) => addAgg(total.per[i], a));
+    sm.aoa.push([g.language, g.urls.length, indexed, g.urls.length - indexed, ...per.flatMap(vals)]);
+    return { g, per };
+  });
+  sm.aoa.push(["TOTAL", total.n, total.idx, total.n - total.idx, ...total.per.flatMap(vals)]);
+  sm.fmtRows.push({ from: first, to: sm.aoa.length - 1, cols: [null, "#,##0", "#,##0", "#,##0", ...periods.flatMap(() => perZ)] });
+
+  sm.aoa.push([]);
+  sm.aoa.push([`Top Performing Languages, ${heads[last].title}`]);
+  sm.aoa.push(["Rank", "Language", ...GSC_H, ...GA4_H]);
+  const topFirst = sm.aoa.length;
+  stats
+    .slice()
+    .sort((a, b) => b.per[last].clicks - a.per[last].clicks || b.per[last].impr - a.per[last].impr)
+    .forEach((s, k) => sm.aoa.push([k + 1, s.g.language, ...vals(s.per[last])]));
+  sm.fmtRows.push({ from: topFirst, to: sm.aoa.length - 1, cols: [null, null, ...perZ] });
+
+  const notes = [
+    "CTR = Clicks / Impressions.",
+    "Avg position is weighted by impressions.",
+    P > 1
+      ? `Indexed URLs are the URLs that recorded impressions in at least one ${noun} of the report.`
+      : `Indexed URLs are the URLs that recorded impressions in the ${noun}.`,
+    `Blank cells mean Search Console recorded no data for that URL in that ${noun}.`,
+    "Dates follow the Search Console calendar (Pacific Time).",
+  ];
+  if (showGa4) {
+    notes.push(
+      `GA4 counts ${o.ga4Mode === "page" ? "sessions with a view of" : "sessions that started on"} each URL ` +
+      `(${o.organicOnly ? "Organic Search only" : "all channels"}), from ${o.ga4Props.join(", ")}, in the property's time zone. ` +
+      "Engagement rate = engaged sessions / sessions."
+    );
+  }
+  sm.aoa.push([]);
+  sm.aoa.push([notes.join(" ")]);
+  sm.cols = [26, 15, 13, 15, ...periods.flatMap(() => [...GSC_H, ...GA4_H].map((h) => Math.max(11, h.length + 2)))];
+
+  /* ---- one sheet per language ---- */
+  const used = new Set(["summary"]);
+  const sheetName = (name) => {
+    const base = String(name).replace(/[\\\/?*[\]:]/g, " ").replace(/\s+/g, " ").trim().slice(0, 31) || "Sheet";
+    let n = base;
+    for (let k = 2; used.has(n.toLowerCase()); k++) n = `${base.slice(0, 31 - String(k).length - 3)} (${k})`;
+    used.add(n.toLowerCase());
+    return n;
+  };
+  const LH = ["Clicks", "Impressions", "CTR (%)", "Avg Position", ...GA4_H];
+  const LZ = ["#,##0", "#,##0", "0.00", "0.0", ...GA4_Z];
+  const blank4 = [null, null, null, null];
+  const sheets = [sm];
+  for (const s of stats) {
+    const sh = { name: sheetName(s.g.language), aoa: [], merges: [], fmtRows: [] };
+    sh.aoa.push([s.g.language]);
+    sh.aoa.push([s.g.sitemap || (o.source ? `Source: ${o.source}` : "")]); // the sitemap path, kept on every language sheet
+    sh.aoa.push([]);
+    sh.aoa.push(...headerRows(["URL", "Status"], LH, sh.aoa.length, sh.merges));
+    const rows = s.g.urls.map((u, order) => {
+      const line = [u, null];
+      let latest = 0;
+      let all = 0;
+      periods.forEach((_, i) => {
+        const g = gscCell(i, u);
+        const im = g ? g.impressions : 0;
+        all += im;
+        if (i === last) latest = im;
+        line.push(...(g && im > 0 ? [g.clicks, im, r2((g.clicks / im) * 100), g.position != null ? r1(g.position) : null] : blank4));
+        if (showGa4) {
+          const x = ga4Cell(i, u);
+          line.push(...(x && x.sessions > 0 ? [x.sessions, r2((x.engaged / x.sessions) * 100), x.views, r2(x.keyEvents)] : blank4));
+        }
+      });
+      line[1] = all > 0 ? "Indexed" : "Unindexed";
+      return { line, latest, all, order };
+    });
+    rows.sort((a, b) => b.latest - a.latest || b.all - a.all || a.order - b.order);
+    const dataFirst = sh.aoa.length;
+    for (const r of rows) sh.aoa.push(r.line);
+    sh.fmtRows.push({ from: dataFirst, to: sh.aoa.length - 1, cols: [null, null, ...periods.flatMap(() => LZ)] });
+    const longest = s.g.urls.reduce((n, u) => Math.max(n, u.length), 20);
+    sh.cols = [Math.min(100, longest + 2), 12, ...periods.flatMap(() => LH.map((h) => Math.max(11, h.length + 2)))];
+    sheets.push(sh);
+  }
+
+  const now = new Date();
+  return { fileName: `Report - ${now.getDate()} ${MON[now.getMonth()]} ${now.getFullYear()}.xlsx`, sheets };
 }
 
 /* ================= URL stats ================= */
@@ -1461,8 +1770,20 @@ $("#urlsRun").addEventListener("click", async () => {
   if (showGsc) notes.push({ kind: "info", text: "In the Search Console columns, 0 means the property recorded no impressions for that URL in that period. Blank means it wasn't checked." });
   if (showGa4 && groups.size) notes.push({ kind: "info", text: "In the GA4 columns, 0 means no sessions were recorded for that URL in that period." });
 
+  /* ---- summary report (Search Performance by Language), built on demand ---- */
+  const summaryOpts = {
+    t, urls, periods, mode, gscCell, ga4Cell,
+    showGa4: showGa4 && groups.size > 0,
+    country: $("#uCountry").value.trim(),
+    ga4Props: [...groups.keys()].map(ga4Name),
+    ga4Mode: $("#uGa4Mode").value,
+    organicOnly: $("#uOrganic").checked,
+    source: state.tableSource || "",
+  };
+  const summaryBook = showGsc ? () => buildSummaryBook(summaryOpts) : null;
+
   showResults("urls", {
-    mode, periods, metrics, errors, notes, sheets,
+    mode, periods, metrics, errors, notes, sheets, summaryBook,
     overview: { columns: cols, rows },
     periodView,
     name: `url-stats_${mode}_${periods[0].startDate}_${periods[P - 1].endDate}`,
