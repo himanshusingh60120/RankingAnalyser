@@ -19,6 +19,17 @@ Downloads (built in the browser):
 - **CSV** — one row per URL (or per data row), periods as column groups, plus change columns.
 - **Excel** — the same, plus a long-format sheet (one row per URL per period, ready for
   pivot tables) and a totals-per-period sheet.
+- **Summary** (URL stats, when Search Console is on) — the weekly *Search Performance by
+  Language* report, saved as `Report - <date>.xlsx`:
+  - **Summary sheet:** one row per sitemap, named by its language (`sitemap-ja.xml` → Japanese,
+    `/de/sitemap.xml` → German, no code → English). It shows URLs in sitemap and indexed /
+    unindexed URLs, then for each week: URLs with data, clicks, impressions, CTR and average
+    position. GA4 sessions, engagement rate, views and key events are added when GA4 is on.
+    A TOTAL row and a top-languages table for the latest week follow.
+  - **One sheet per language:** every URL with its status and the same weekly figures, with
+    the sitemap the URLs came from on row 2.
+  - For a file or pasted list, URLs are grouped by a language folder in the path (`/ja/…`),
+    and row 2 shows the file name.
 
 ---
 
@@ -98,29 +109,30 @@ All endpoints except sign-in need the session cookie; POSTs must come from the a
 | `POST /api/urls` | Per-URL stats for one date range: `source` = `gsc`, `ga4` or `index` (compact rows aligned to the URLs sent) |
 
 Week-on-week and month-on-month reports are the browser calling these once per period.
+The summary download is built in the browser from the same URL stats data; it needs no extra API calls.
 
 ## Files
 
 ```
-index.html              the app: sign-in, three tools, breakdown dialog, drill-down results,
-                        file reading and CSV / Excel export (SheetJS)
-api/auth/login.js       start Google sign-in (state cookie)
-api/auth/callback.js    finish sign-in: state check, token exchange, domain check, session cookie
-api/auth/logout.js      revoke + clear session
-api/me.js               current user
-api/properties.js       properties the user can read
-api/sitemaps.js         submitted sitemaps; read a sitemap
-api/gsc.js              Search Console export (paged)
-api/ga4.js              GA4 export (paged)
-api/urls.js             URL stats (gsc / ga4 / index), each URL from its own site's property
-lib/session.js          encrypted cookie session, domain allowlist, token refresh
-lib/google-auth.js      OAuth: consent URL, code exchange, refresh, revoke, ID-token checks
-lib/ga4.js              GA4 Admin + Data API, report presets
-lib/gsc-export.js       raw Search Analytics queries, filters, per-URL lookup, submitted sitemaps
-lib/sitemap.js          download + parse sitemaps (index / URL set, gzip), redirect-safe
-lib/gsc.js              (from the old repo) property list, URL-to-property matching, property-wide page pull
-lib/url-inspection.js   (from the old repo) URL Inspection API
-lib/http.js             JSON responses, body limits, same-origin check, pool, deadlines
+index.html             the app: sign-in, three tools, breakdown dialog, drill-down results,
+                       file reading, CSV / Excel export and the summary report (SheetJS)
+api/auth/login.js      start Google sign-in (state cookie)
+api/auth/callback.js   finish sign-in: state check, token exchange, domain check, session cookie
+api/auth/logout.js     revoke + clear session
+api/me.js              current user
+api/properties.js      properties the user can read
+api/sitemaps.js        submitted sitemaps; read a sitemap
+api/gsc.js             Search Console export (paged)
+api/ga4.js             GA4 export (paged)
+api/urls.js            URL stats (gsc / ga4 / index), each URL from its own site's property
+lib/session.js         encrypted cookie session, domain allowlist, token refresh
+lib/google-auth.js     OAuth: consent URL, code exchange, refresh, revoke, ID-token checks
+lib/ga4.js             GA4 Admin + Data API, report presets
+lib/gsc-export.js      raw Search Analytics queries, filters, per-URL lookup, submitted sitemaps
+lib/sitemap.js         download + parse sitemaps (index / URL set, gzip), redirect-safe
+lib/gsc.js             (from the old repo) property list, URL-to-property matching, property-wide page pull
+lib/url-inspection.js  (from the old repo) URL Inspection API
+lib/http.js            JSON responses, body limits, same-origin check, pool, deadlines
 ```
 
 ## Limits and things to know
@@ -133,6 +145,8 @@ lib/http.js             JSON responses, body limits, same-origin check, pool, de
 - **Sitemaps:** up to 20,000 URLs per sitemap file are read; a sitemap index lists up to
   5,000 child sitemaps.
 - **Index status:** 50 URLs per call, 2,000 per run (Google allows 2,000 per property per day).
+- **Indexed, in the summary,** means the URL recorded impressions in at least one period of the
+  report, the same definition as the old weekly report. It is not the URL Inspection verdict.
 - **Search Console exports with the query dimension** leave out anonymized queries, so totals
   are lower than the Search Console charts.
 - **GA4 URL matching** is on host + path (query strings ignored; www, trailing slash and
